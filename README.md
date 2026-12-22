@@ -1,0 +1,48 @@
+# Game Trainer (game offline, Windows)
+
+## Tải và chạy
+Vào mục **[Releases](https://github.com/truongnhatdangkhoa-ai/cheat-game/releases/latest)**, tải `GameTrainer.exe`, bấm đúp là chạy (không cần Python).
+Tắt Unikey hoặc chuyển sang E trước khi dùng, nếu không mã cheat dễ bị đổi chữ.
+
+## Chạy từ mã nguồn
+Cài Python 3.9+ (tick "Add Python to PATH") rồi bấm đúp `Chay_Trainer.bat`.
+Tự tạo file exe: bấm đúp `build_exe.bat`, kết quả ở `dist\GameTrainer.exe`.
+
+## Phát hành bản mới
+Tăng `VERSION` trong `version.py`, sửa `docs/RELEASE_NOTES.md`, đẩy lên nhánh `kho-anan`. GitHub Actions tự build,
+chạy thử file `.exe` trên Windows (`selftest.py`), đạt thì tạo Release `vX.Y.Z`.
+
+## Overlay trên màn hình game
+Trainer luôn nằm trên cùng, hơi trong suốt (kéo thanh Độ mờ để chỉnh). Bấm **Insert** để ẩn/hiện
+khi đang chơi. Game phải ở chế độ **Windowed hoặc Borderless/Fullscreen Windowed**;
+chế độ Fullscreen độc quyền sẽ che mất cửa sổ trainer.
+
+## Các tab
+- **GTA Vice City**: mở game, vào màn chơi, chọn mã trong danh sách (có ô tìm kiếm, ~60 mã) rồi bấm Gõ mã, hoặc `Ctrl+Shift+1..8` cho 8 mã hay dùng.
+  Tool tự focus cửa sổ game và gõ mã cheat có sẵn của game.
+- **Cossacks**: chỉ cho chơi đơn/skirmish. Bấm nút, tool tự bấm Enter, gõ mã, bấm Enter.
+  Mã: `money`, `supervizor`, `izmena`, `multitvar`, `www`, `VICTORY` (nguồn: các trang cheat công khai,
+  một số bản có thể khác). Nếu tool báo không thấy game, xem tên exe ở tab Quét bộ nhớ
+  rồi thêm vào `profiles.COSSACKS["processes"]`.
+- **Red Alert 2**: dò số credits hiển thị trong bộ nhớ rồi Ghi hoặc Giữ cố định (tiền vô hạn). Chỉ cho chơi đơn.
+  Chưa có xây tức thì / hiện bản đồ (cần địa chỉ riêng theo phiên bản).
+- **Left 4 Dead**: chọn lệnh và phím (đạn vô hạn, tăng số zombie, bom, thuốc, gọi Tank/đợt zombie...), bấm "Ghi file cfg". Trong game mở console (`~`)
+  gõ `exec trainer_l4d`. Chỉ dùng cho campaign offline với bot.
+  Nên thêm `-insecure` vào tùy chọn khởi chạy Steam.
+  Nếu console báo một lệnh không tồn tại thì bỏ lệnh đó đi.
+- **Quét bộ nhớ**: dùng cho game offline khác (kể cả Asphalt bản PC chạy
+  hoàn toàn offline). Gắn vào tiến trình, quét giá trị hiện tại (vd tiền),
+  đổi giá trị trong game, lọc lại cho tới khi còn vài địa chỉ, rồi Ghi hoặc
+  Đóng băng. Đây là bộ quét int32, tìm game 32-bit nằm trong 2GB đầu.
+
+## Thêm game mới
+Thêm một profile vào `profiles.py` (tên tiến trình + cheat code hoặc lệnh).
+
+## Lưu ý
+- Không dùng khi chơi online / có người khác. Game dùng anti-cheat (VAC...)
+  sẽ ban tài khoản.
+- Một số bản crack/patch của GTA VC đổi tên exe: thêm tên đó vào
+  `profiles.GTA_VC["processes"]`.
+
+## Nhật ký
+Tool ghi `trainer.log` cạnh `trainer.py` mỗi lần gõ cheat (cho biết game/focus lúc đó). Gửi file này khi gặp lỗi.
