@@ -10,7 +10,7 @@ import threading
 import time
 import tkinter as tk
 
-import profiles
+import l4d
 import winapi
 
 
@@ -99,7 +99,7 @@ def run(app, out_path, shots=None):
                     os.path.join(shots, "tab%d.png" % (i + 1)))
         app.nb.select(tabs[0])
         pump(app, 0.2)
-        return len(tabs) == 5, "%d tab" % len(tabs)
+        return len(tabs) == 6, "%d tab" % len(tabs)
 
     def with_entry(fn):
         top = tk.Toplevel(app)
@@ -161,11 +161,57 @@ def run(app, out_path, shots=None):
     def t_cfg():
         import tempfile
         with tempfile.TemporaryDirectory() as d:
-            p = profiles.write_l4d_cfg(d, [("F5", "god")],
-                                       ["sv_infinite_ammo 1"])
-            with open(p, encoding="utf-8") as f:
+            lib = os.path.join(d, "o khac")
+            cfg = os.path.join(lib, "steamapps", "common", "Left 4 Dead 2",
+                               "left4dead2", "cfg")
+            os.makedirs(cfg)
+            os.makedirs(os.path.join(d, "steamapps"))
+            with open(os.path.join(d, "steamapps", "libraryfolders.vdf"),
+                      "w", encoding="utf-8") as f:
+                f.write('"0" { "path"  "%s" }' % lib.replace("\\", "\\\\"))
+            found = l4d.find_cfg_dir(l4d.L4D2, steam=d)
+            # chạy thật nút Lưu phím trên giao diện
+            os.environ["APPDATA"] = d
+            app.l4d2.dir.set(cfg)
+            ok = bool(app.l4d2.save())
+            with open(os.path.join(cfg, "trainer_l4d2.cfg"),
+                      encoding="ascii") as f:
                 txt = f.read()
-        return 'bind "F5" "god"' in txt and "sv_infinite_ammo 1" in txt
+            saved = l4d.load_settings()["l4d2"]
+            cmd = l4d.launch_command(l4d.L4D2, cfg, "c1m1_hotel", "Normal", d)
+        return (ok and os.path.normcase(found) == os.path.normcase(cfg)
+                and 'bind "F5" "tr_god"' in txt
+                and 'alias tr_ammo "tr_ammo_off"' in txt
+                and max(map(len, txt.splitlines())) < 250
+                and saved["map"] == "c1m1_hotel"
+                and cmd[1:3] == ["-applaunch", "550"]
+                and "-insecure" in cmd and cmd[-2:] == ["+map", "c1m1_hotel"])
+
+    def t_numpad():
+        import trainer
+        top = tk.Toplevel(app)
+        top.attributes("-topmost", True)
+        var = tk.StringVar()
+        e = trainer.make_key_entry(top, var)
+        e.pack()
+        pump(app, 0.3)
+        top.focus_force()
+        e.focus_force()
+        pump(app, 0.3)
+        got = []
+        try:
+            for vk in (0x61, 0x31, 0x6B, 0x74):   # Numpad 1, số 1, Numpad +, F5
+                in_thread(app, lambda v=vk: combo(v), 0.2)
+                got.append(var.get())
+        finally:
+            top.destroy()
+        return got == ["KP_END", "1", "KP_PLUS", "F5"], repr(got)
+
+    def t_dup():
+        b = app.l4d2.binds
+        b[1][1].set("F5")
+        app.l4d2.assigned(b[1][1], "F5")
+        return b[0][1].get() == "" and b[1][1].get() == "F5"
 
     pump(app, 1)
     for name, fn in (("nhật ký cạnh file chạy", t_log),
@@ -179,7 +225,9 @@ def run(app, out_path, shots=None):
                      ("phím nóng Ctrl+Shift+1..8", t_hot),
                      ("chọn mã bằng Ctrl+Shift+Xuống", t_nav),
                      ("ẩn/hiện bằng Insert", t_toggle),
-                     ("file cfg Left 4 Dead", t_cfg)):
+                     ("Left 4 Dead 2: tìm game, ghi cfg, lệnh mở", t_cfg),
+                     ("phân biệt phím Numpad", t_numpad),
+                     ("phím trùng tự xóa", t_dup)):
         check(name, fn)
     lines.append("KET QUA: %s" % ("DAT" if not bad else "%d LOI" % bad))
     with open(out_path, "w", encoding="utf-8") as f:

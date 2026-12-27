@@ -7,8 +7,9 @@ import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 
+import l4d
 import profiles
 import winapi
 from version import VERSION
@@ -43,8 +44,18 @@ _IGNORED = {"Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
             "Scroll_Lock", "Win_L", "Win_R"}
 
 
-def keysym_to_source(keysym):
+# Trên Windows, Tk báo phím số Numpad là "1", "2"... y như hàng số phía trên,
+# nên phải phân biệt bằng mã phím (VK_NUMPAD0 = 96 ...).
+_NUMPAD_VK = dict(zip(range(96, 112), (
+    "KP_INS", "KP_END", "KP_DOWNARROW", "KP_PGDN", "KP_LEFTARROW", "KP_5",
+    "KP_RIGHTARROW", "KP_HOME", "KP_UPARROW", "KP_PGUP", "KP_MULTIPLY",
+    "KP_PLUS", "KP_ENTER", "KP_MINUS", "KP_DEL", "KP_SLASH")))
+
+
+def keysym_to_source(keysym, vk=None):
     """Trả về tên phím Source, '' nếu phải xóa (Esc), None nếu bỏ qua."""
+    if winapi.IS_WIN and vk in _NUMPAD_VK:
+        return _NUMPAD_VK[vk]
     if keysym in _IGNORED:
         return None
     if keysym == "Escape":
@@ -66,7 +77,7 @@ def make_key_entry(parent, var, width=14, on_assign=None):
         e.focus_set()
 
     def on_key(ev):
-        name = keysym_to_source(ev.keysym)
+        name = keysym_to_source(ev.keysym, ev.keycode)
         if name is not None:
             var.set(name)
             if on_assign and name:
@@ -138,7 +149,8 @@ class App(tk.Tk):
         self._build_gta(nb)
         self._build_cossacks(nb)
         self._build_ra2(nb)
-        self._build_l4d(nb)
+        self.l4d2 = l4d.L4dTab(self, nb, l4d.L4D2, make_key_entry)
+        self.l4d1 = l4d.L4dTab(self, nb, l4d.L4D1, make_key_entry)
         self._build_scanner(nb)
         bar = ttk.Frame(self)
         bar.pack(fill="x", side="bottom")
@@ -589,108 +601,6 @@ class App(tk.Tk):
         ttk.Button(row, text="Gõ", command=lambda: self.send_cheat(
             profiles.COSSACKS, self.cos_custom.get(), enter=True,
             case_sensitive=True)).pack(side="left")
-
-    # --------------------------------------------------------------- L4D
-    def _build_l4d(self, nb):
-        outer = ttk.Frame(nb, padding=6)
-        nb.add(outer, text="Left 4 Dead")
-        ttk.Label(
-            outer, justify="left",
-            text="CHỈ dùng cho campaign offline với bot, bạn là người tạo "
-                 "game. Không dùng khi chơi cùng người khác.\nNên mở game "
-                 "với tùy chọn khởi chạy Steam:  -insecure").pack(
-            anchor="w", pady=(0, 4))
-        canvas = tk.Canvas(outer, highlightthickness=0, height=300)
-        sb = ttk.Scrollbar(outer, command=canvas.yview)
-        canvas.config(yscrollcommand=sb.set)
-        sb.pack(side="right", fill="y")
-        canvas.pack(side="left", fill="both", expand=True)
-        f = ttk.Frame(canvas)
-        canvas.create_window((0, 0), window=f, anchor="nw")
-        f.bind("<Configure>", lambda e: canvas.config(
-            scrollregion=canvas.bbox("all")))
-
-        ttk.Label(f, text="Gán phím: rê chuột vào ô phím rồi nhấn phím muốn dùng (Esc = xóa, chuột giữa = MOUSE3)",
-                  font=("", 9, "bold")).grid(row=0, column=0, columnspan=3,
-                                              sticky="w")
-        self.l4d_binds = []
-        r = 1
-        for key, cmd, desc, on in profiles.L4D_COMMANDS:
-            v = tk.BooleanVar(value=on)
-            k = tk.StringVar(value=key)
-            ttk.Checkbutton(f, variable=v).grid(row=r, column=0)
-            make_key_entry(f, k, on_assign=self._l4d_key_assigned).grid(
-                row=r, column=1)
-            ttk.Label(f, text="%s  (%s)" % (desc, cmd)).grid(
-                row=r, column=2, sticky="w", padx=6)
-            self.l4d_binds.append((v, k, cmd))
-            r += 1
-        ttk.Label(f, text="Thiết lập chung (áp dụng khi nạp cfg):",
-                  font=("", 9, "bold")).grid(row=r, column=0, columnspan=3,
-                                              sticky="w", pady=(10, 0))
-        r += 1
-        self.l4d_vars = []
-        for cmd, val, desc, on in profiles.L4D_VARS:
-            v = tk.BooleanVar(value=on)
-            k = tk.StringVar(value=val)
-            ttk.Checkbutton(f, variable=v).grid(row=r, column=0)
-            ttk.Entry(f, textvariable=k, width=14).grid(row=r, column=1)
-            ttk.Label(f, text="%s  (%s)" % (desc, cmd)).grid(
-                row=r, column=2, sticky="w", padx=6)
-            self.l4d_vars.append((v, k, cmd))
-            r += 1
-
-        self.l4d_dir = tk.StringVar(
-            value=profiles.find_l4d_cfg_dir() or "")
-        row = ttk.Frame(f)
-        row.grid(row=r, column=0, columnspan=3, sticky="w", pady=(12, 4))
-        ttk.Label(row, text="Thư mục cfg:").pack(side="left")
-        ttk.Entry(row, textvariable=self.l4d_dir, width=40).pack(
-            side="left", padx=6)
-        ttk.Button(row, text="Chọn...", command=self.l4d_browse).pack(
-            side="left")
-        r += 1
-        ttk.Button(f, text="Ghi file cfg", command=self.l4d_write).grid(
-            row=r, column=0, columnspan=3, sticky="w", pady=4)
-        r += 1
-        ttk.Label(f, justify="left",
-                  text="Sau khi ghi: vào game, mở console (phím ~) và gõ:\n"
-                       "    exec trainer_l4d\n"
-                       "Ghi chú: pipe bomb/Molotov chưa có lệnh vô hạn, dùng "
-                       "phím 'give' để nhận thêm khi hết.").grid(
-            row=r, column=0, columnspan=3, sticky="w")
-
-    def _l4d_key_assigned(self, var, name):
-        """Nếu phím vừa gán đã dùng ở lệnh khác thì xóa (null) ô cũ."""
-        cleared = []
-        for _v, k, cmd in self.l4d_binds:
-            if k is not var and k.get().strip().lower() == name.lower():
-                k.set("")
-                cleared.append(cmd)
-        if cleared:
-            self.status.set("Phím %s trùng, đã bỏ gán ở: %s" % (
-                name, ", ".join(cleared)))
-
-    def l4d_browse(self):
-        d = filedialog.askdirectory(title="Chọn thư mục left4dead\\cfg")
-        if d:
-            self.l4d_dir.set(d)
-
-    def l4d_write(self):
-        d = self.l4d_dir.get().strip()
-        if not d:
-            messagebox.showerror("Lỗi", "Chưa chọn thư mục cfg.")
-            return
-        binds = [(k.get().strip(), c) for v, k, c in self.l4d_binds
-                 if v.get() and k.get().strip()]
-        extras = ["%s %s" % (c, k.get().strip()) for v, k, c in self.l4d_vars
-                  if v.get() and k.get().strip()]
-        try:
-            path = profiles.write_l4d_cfg(d, binds, extras)
-        except OSError as e:
-            messagebox.showerror("Lỗi", str(e))
-            return
-        self.status.set("Đã ghi: " + path)
 
     # ----------------------------------------------------------- Scanner
     def _build_scanner(self, nb):

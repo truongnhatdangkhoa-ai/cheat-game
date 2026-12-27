@@ -26,10 +26,10 @@ chế độ Fullscreen độc quyền sẽ che mất cửa sổ trainer.
   rồi thêm vào `profiles.COSSACKS["processes"]`.
 - **Red Alert 2**: dò số credits hiển thị trong bộ nhớ rồi Ghi hoặc Giữ cố định (tiền vô hạn). Chỉ cho chơi đơn.
   Chưa có xây tức thì / hiện bản đồ (cần địa chỉ riêng theo phiên bản).
-- **Left 4 Dead**: chọn lệnh và phím (đạn vô hạn, tăng số zombie, bom, thuốc, gọi Tank/đợt zombie...), bấm "Ghi file cfg". Trong game mở console (`~`)
-  gõ `exec trainer_l4d`. Chỉ dùng cho campaign offline với bot.
-  Nên thêm `-insecure` vào tùy chọn khởi chạy Steam.
-  Nếu console báo một lệnh không tồn tại thì bỏ lệnh đó đi.
+- **Left 4 Dead 2 / Left 4 Dead**: chọn màn, độ khó, bấm **CHƠI NGAY CÓ CHEAT**. App ghi phím vào cfg rồi mở game thẳng vào trận
+  offline với bot. Game đang mở sẵn thì bấm **Chép lệnh** và dán vào console (`~`).
+  App luôn mở game với `-insecure` và `sv_lan 1` để không dính server có VAC.
+  Muốn gỡ phím: gõ console `exec trainer_l4d2_off` (hoặc `exec trainer_l4d_off`). Danh sách lệnh nằm trong `l4d.py`.
 - **Quét bộ nhớ**: dùng cho game offline khác (kể cả Asphalt bản PC chạy
   hoàn toàn offline). Gắn vào tiến trình, quét giá trị hiện tại (vd tiền),
   đổi giá trị trong game, lọc lại cho tới khi còn vài địa chỉ, rồi Ghi hoặc

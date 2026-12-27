@@ -1,6 +1,4 @@
 """Profile cho từng game. Thêm game mới = thêm một profile ở đây."""
-import os
-
 # ------------------------------------------------------------ GTA Vice City
 # Game offline hoàn toàn. Dùng mã cheat có sẵn của game, gõ tự động bằng
 # phím (không sửa bộ nhớ nên ổn định hơn và ít phụ thuộc phiên bản exe).
@@ -105,69 +103,3 @@ COSSACKS = {
         ("VICTORY", "Thắng màn chơi (phân biệt hoa/thường)"),
     ],
 }
-
-# ------------------------------------------------------------- Left 4 Dead
-# Chỉ dùng cho campaign offline với bot (bạn là host). Không dùng khi chơi
-# cùng người khác. Tool ghi một file cfg, trong game gõ: exec trainer_l4d
-L4D_COMMANDS = [
-    # (phím mặc định, lệnh, mô tả, bật mặc định)
-    ("F5", "god", "Bật/tắt bất tử", True),
-    ("F6", "give health", "Hồi đầy máu", True),
-    ("F7", "give rifle", "Nhận súng trường", True),
-    ("F8", "noclip", "Bật/tắt xuyên tường", False),
-    ("F9", "give autoshotgun", "Nhận shotgun tự động", True),
-    ("F10", "give ammo", "Nạp đầy đạn", True),
-    ("KP_INS", "give pipe_bomb", "Nhận bom ống (pipe bomb)", True),
-    ("KP_END", "give molotov", "Nhận Molotov", True),
-    ("KP_DOWNARROW", "give pain_pills", "Nhận thuốc giảm đau", True),
-    ("KP_PGDN", "give first_aid_kit", "Nhận bộ sơ cứu", True),
-    ("KP_LEFTARROW", "give hunting_rifle", "Nhận súng bắn tỉa", False),
-    ("KP_5", "give smg", "Nhận SMG", False),
-    ("KP_RIGHTARROW", "boom", "Thả bom ống đang cháy dưới chân", False),
-    ("KP_HOME", "fire", "Thả Molotov đang cháy dưới chân", False),
-    ("KP_UPARROW", "z_spawn mob", "Gọi một đợt zombie tràn", False),
-    ("KP_PGUP", "z_spawn tank", "Gọi Tank", False),
-]
-# (lệnh, giá trị mặc định, mô tả, bật mặc định) - giá trị sửa được trong giao diện
-L4D_VARS = [
-    ("sv_infinite_ammo", "1", "Đạn vô hạn (0 = tắt)", True),
-    ("z_common_limit", "60", "Số zombie thường tối đa cùng lúc (càng cao càng đông)", False),
-    ("z_mega_mob_size", "60", "Cỡ đợt zombie tràn (panic event)", False),
-]
-
-L4D_CFG_NAME = "trainer_l4d.cfg"
-
-
-def l4d_default_dirs():
-    roots = []
-    for drive in "CDEFG":
-        roots.append(drive + r":\Program Files (x86)\Steam")
-        roots.append(drive + r":\Steam")
-        roots.append(drive + r":\SteamLibrary")
-    return [os.path.join(r, "steamapps", "common", "Left 4 Dead",
-                         "left4dead", "cfg") for r in roots]
-
-
-def find_l4d_cfg_dir():
-    for d in l4d_default_dirs():
-        if os.path.isdir(d):
-            return d
-    return None
-
-
-def build_l4d_cfg(binds, extras):
-    """binds: list[(key, lệnh)] ; extras: list[lệnh]. Trả về nội dung cfg."""
-    lines = ["// Tạo bởi Game Trainer - chỉ dùng cho campaign offline với bot",
-             "sv_cheats 1"]
-    for key, cmd in binds:
-        lines.append('bind "%s" "%s"' % (key, cmd))
-    lines.extend(extras)
-    lines.append('echo "Trainer da nap. Phim F5-F10 da duoc gan."')
-    return "\n".join(lines) + "\n"
-
-
-def write_l4d_cfg(cfg_dir, binds, extras):
-    path = os.path.join(cfg_dir, L4D_CFG_NAME)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(build_l4d_cfg(binds, extras))
-    return path
