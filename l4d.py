@@ -206,6 +206,42 @@ def launch_command(prof, cfg_dir, game_map, diff, steam=None):
     return [os.path.join(root, prof["exe"]), "-game", prof["mod"]] + args
 
 
+_HEALTH = ("health", "first_aid_kit", "pain_pills", "adrenaline",
+           "defibrillator", "ammo")
+_BOMBS = ("pipe_bomb", "molotov", "vomitjar")
+
+
+def menu_groups(prof, diff="Normal"):
+    """Nội dung bảng nhanh: [(nhóm, [(chữ, lệnh console)])]."""
+    g = {k: [] for k in ("Hay dùng", "Vũ khí", "Bom", "Máu và đạn",
+                         "Zombie", "Vào màn")}
+    g["Hay dùng"] = [("Bất tử: BẬT", "god 1"), ("Bất tử: TẮT", "god 0"),
+                     ("Đạn vô hạn: BẬT", "sv_infinite_ammo 1"),
+                     ("Đạn vô hạn: TẮT", "sv_infinite_ammo 0")]
+    for _key, cmd, desc, _on in prof["commands"]:
+        if cmd in TOGGLES:
+            continue
+        first = cmd.split(";")[0].split()
+        if ";" in cmd or first[0] in ("noclip", "warp_all_survivors_here"):
+            name = "Hay dùng"
+        elif first[0] in ("z_spawn", "boom", "fire") \
+                or first[0].startswith("director"):
+            name = "Zombie"
+        elif first[-1] in _HEALTH or first[-1].endswith("_ammo"):
+            name = "Máu và đạn"
+        elif first[-1] in _BOMBS:
+            name = "Bom"
+        else:
+            name = "Vũ khí"
+        g[name].append((desc, cmd))
+    g["Zombie"] += [("Số zombie cùng lúc: %d" % n, "z_common_limit %d" % n)
+                    for n in (0, 30, 60, 100)]
+    g["Vào màn"] = [(n, "sv_lan 1; z_difficulty %s; map %s" % (diff, m))
+                    for n, m in prof["maps"]]
+    return [(k, [(d, "sv_cheats 1; " + c) for d, c in v])
+            for k, v in g.items()]
+
+
 # ------------------------------------------------------------ lưu cài đặt
 def settings_path():
     return os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"),
@@ -273,7 +309,8 @@ class L4dTab:
             side="left", padx=4)
 
         ttk.Label(outer, justify="left", text=(
-            "Đổi phím: rê chuột vào ô rồi nhấn phím (Esc = xóa, chuột giữa = "
+            "Trong game: phím mở bảng cheat dùng được mọi lệnh. Phím riêng bên "
+            "dưới là để bấm cho nhanh.\nĐổi phím: rê chuột vào ô rồi nhấn phím (Esc = xóa, chuột giữa = "
             "MOUSE3). Numpad: bật NumLock.\nTên phím Numpad: KP_INS=0, "
             "KP_END=1, KP_DOWNARROW=2, KP_PGDN=3, KP_LEFTARROW=4, KP_5=5,\n"
             "KP_RIGHTARROW=6, KP_HOME=7, KP_UPARROW=8, KP_PGUP=9, KP_DEL=dấu "

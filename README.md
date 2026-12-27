@@ -12,10 +12,12 @@ Tự tạo file exe: bấm đúp `build_exe.bat`, kết quả ở `dist\GameTrai
 Tăng `VERSION` trong `version.py`, sửa `docs/RELEASE_NOTES.md`, đẩy lên nhánh `kho-anan`. GitHub Actions tự build,
 chạy thử file `.exe` trên Windows (`selftest.py`), đạt thì tạo Release `vX.Y.Z`.
 
-## Overlay trên màn hình game
-Trainer luôn nằm trên cùng, hơi trong suốt (kéo thanh Độ mờ để chỉnh). Bấm **Insert** để ẩn/hiện
-khi đang chơi. Game phải ở chế độ **Windowed hoặc Borderless/Fullscreen Windowed**;
-chế độ Fullscreen độc quyền sẽ che mất cửa sổ trainer.
+## Cách dùng trong game
+1. Mở app một lần rồi vào game. Nhấn **Insert** để mở bảng cheat (đổi được phím ở cuối cửa sổ app).
+2. Chọn bằng **mũi tên** (trái/phải để đổi nhóm) hoặc **chuột**, rồi **Enter** hoặc **bấm chuột** để chạy. **Esc** để đóng.
+
+App tự nhận ra game đang chơi để hiện đúng danh sách. Bảng không giành cửa sổ của game.
+Game phải ở chế độ **Windowed hoặc Borderless**; Fullscreen độc quyền sẽ che mất bảng.
 
 ## Các tab
 - **GTA Vice City**: mở game, vào màn chơi, chọn mã trong danh sách (có ô tìm kiếm, ~60 mã) rồi bấm Gõ mã, hoặc `Ctrl+Shift+1..8` cho 8 mã hay dùng.

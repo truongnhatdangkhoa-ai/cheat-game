@@ -40,6 +40,17 @@ if IS_WIN:
     u32.GetWindowTextLengthW.argtypes = [wt.HWND]
     u32.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
     u32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.c_void_p]
+    u32.GetAncestor.restype = wt.HWND
+    u32.GetAncestor.argtypes = [wt.HWND, wt.UINT]
+    u32.GetWindowRect.argtypes = [wt.HWND, ctypes.c_void_p]
+    u32.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+    u32.GetWindowLongW.argtypes = [wt.HWND, ctypes.c_int]
+    u32.SetWindowLongW.argtypes = [wt.HWND, ctypes.c_int, wt.LONG]
+    u32.SetWindowPos.argtypes = [wt.HWND, wt.HWND] + [ctypes.c_int] * 4 + [
+        wt.UINT]
+    u32.SendMessageTimeoutW.argtypes = [
+        wt.HWND, wt.UINT, wt.WPARAM, ctypes.c_void_p, wt.UINT, wt.UINT,
+        ctypes.c_void_p]
     u32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
 
 
@@ -435,3 +446,72 @@ def focus_pid(pid):
     u32.keybd_event(0x12, 0, 2, 0)
     time.sleep(0.3)
     return True
+
+
+# ------------------------------------------------------------ bảng cheat nhanh
+def root_hwnd(widget_id):
+    return u32.GetAncestor(widget_id, 2) or widget_id     # GA_ROOT
+
+
+def make_passive(hwnd):
+    """Cửa sổ không nhận focus, không chặn chuột, không hiện ở taskbar."""
+    style = u32.GetWindowLongW(hwnd, -20)
+    u32.SetWindowLongW(hwnd, -20, ctypes.c_long(
+        style | 0x08000000 | 0x80 | 0x20).value)
+
+
+def raise_passive(hwnd):
+    # HWND_TOPMOST, giữ vị trí + kích thước, không kích hoạt
+    u32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40)
+
+
+def foreground_info():
+    """(pid, tên exe, tiêu đề, khung (trái, trên, phải, dưới)) của cửa sổ trước."""
+    hwnd = u32.GetForegroundWindow()
+    if not hwnd:
+        return None
+    buf = ctypes.create_unicode_buffer(512)
+    u32.GetWindowTextW(hwnd, buf, 512)
+    r = wt.RECT()
+    u32.GetWindowRect(hwnd, ctypes.byref(r))
+    pid = foreground_pid()
+    return pid, process_name(pid), buf.value, (r.left, r.top, r.right,
+                                               r.bottom)
+
+
+def is_fullscreen(rect):
+    return (rect[2] - rect[0] >= u32.GetSystemMetrics(0)
+            and rect[3] - rect[1] >= u32.GetSystemMetrics(1))
+
+
+class COPYDATA(ctypes.Structure):
+    _fields_ = [("dwData", ctypes.c_size_t), ("cbData", wt.DWORD),
+                ("lpData", ctypes.c_char_p)]
+
+
+def source_command(pid, text):
+    """Gửi lệnh console cho game Source (Left 4 Dead) đang chạy trên máy này.
+
+    Engine Source nhận lệnh qua WM_COPYDATA ở cửa sổ lớp "Valve001".
+    """
+    _need_windows()
+    found = []
+    EnumProc = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+
+    def cb(hwnd, _):
+        p = wt.DWORD()
+        u32.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+        name = ctypes.create_unicode_buffer(64)
+        u32.GetClassNameW(hwnd, name, 64)
+        if p.value == pid and name.value == "Valve001":
+            found.append(hwnd)
+        return True
+
+    u32.EnumWindows(EnumProc(cb), 0)
+    if not found:
+        return False
+    data = text.encode("ascii", "replace") + b"\0"
+    cd = COPYDATA(0, len(data), data)
+    res = ctypes.c_size_t(0)
+    return bool(u32.SendMessageTimeoutW(found[0], 0x4A, 0, ctypes.byref(cd),
+                                        0x2, 3000, ctypes.byref(res)))

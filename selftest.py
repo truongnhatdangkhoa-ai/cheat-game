@@ -6,11 +6,14 @@ phát hành). Thoát mã 0 nếu mọi mục đạt.
 import ctypes
 import os
 import subprocess
+import sys
 import threading
 import time
 import tkinter as tk
+from ctypes import wintypes as wt
 
 import l4d
+import profiles
 import winapi
 
 
@@ -37,6 +40,32 @@ def combo(*vks):
     for v in reversed(vks):
         winapi.u32.keybd_event(v, 0, 2, 0)
         time.sleep(0.03)
+
+
+def hold(vk, seconds):
+    """Giữ phím như người dùng: Windows lặp lại sự kiện nhấn."""
+    end = time.time() + seconds
+    while time.time() < end:
+        winapi.u32.keybd_event(vk, 0, 0, 0)
+        time.sleep(0.04)
+    winapi.u32.keybd_event(vk, 0, 2, 0)
+
+
+def fake_game(path):
+    """Cửa sổ giả làm game: ghi lại mọi phím và cú bấm chuột nhận được."""
+    root = tk.Tk()
+    root.title("GTA Vice City (gia lap)")
+    root.geometry("1000x700+0+0")
+    root.configure(bg="#345")
+    f = open(path, "w", encoding="utf-8", buffering=1)
+    root.bind("<KeyPress>", lambda e: f.write(e.keysym + "\n"))
+    root.bind("<Button>", lambda e: f.write("CLICK\n"))
+    root.lift()
+    root.focus_force()
+    root.after(400, root.focus_force)
+    root.after(90000, root.destroy)
+    root.mainloop()
+    return 0
 
 
 def run(app, out_path, shots=None):
@@ -143,20 +172,159 @@ def run(app, out_path, shots=None):
             app.hot_actions[:] = old
         return hits == list(range(1, 9)), repr(hits)
 
-    def t_nav():
-        app.gta_list.selection_clear(0, "end")
-        for _ in range(2):
-            in_thread(app, lambda: combo(0x11, 0x10, 0x28), 0.15)
-        return app.gta_list.curselection() == (1,), \
-            repr(app.gta_list.curselection())
-
     def t_toggle():
-        hwnd = winapi.toplevel_hwnd(app.winfo_id())
+        hwnd = winapi.root_hwnd(app.winfo_id())
         seen = []
-        for _ in range(4):
-            in_thread(app, lambda: combo(0x2D), 0.2)
+        for _ in range(2):
+            in_thread(app, lambda: combo(0x11, 0x10, 0x30), 0.3)
             seen.append(bool(winapi.u32.IsWindowVisible(hwnd)))
-        return seen == [False, True, False, True], repr(seen)
+        return seen == [False, True], repr(seen)
+
+    def tap(vk, after=0.25):
+        in_thread(app, lambda: combo(vk), after)
+
+    def t_menu():
+        """Mở bảng trên một game giả, chọn bằng phím rồi bằng chuột."""
+        import tempfile
+        import trainer
+        exe = [sys.executable] if getattr(sys, "frozen", False) else [
+            sys.executable, trainer.__file__]
+        names = profiles.GTA_VC["processes"]
+        names.append(os.path.basename(sys.executable).lower())
+        d = tempfile.mkdtemp()
+        f = os.path.join(d, "game.txt")
+
+        def received():
+            with open(f, encoding="utf-8") as h:
+                return h.read().split()
+
+        c = subprocess.Popen(exe + ["--gia-game", f])
+        info = []
+        try:
+            end = time.time() + 20
+            while time.time() < end:
+                pump(app, 0.3)
+                fg = winapi.foreground_info()
+                if os.path.exists(f) and fg and "Vice City" in fg[2]:
+                    break
+            pid = winapi.foreground_pid()
+            m = app.menu
+            tap(0x2D)
+            info.append(("mở", m.is_open))
+            info.append(("không giành focus", winapi.foreground_pid() == pid))
+            tap(0x27)                      # sang nhóm Nhân vật
+            tap(0x28)
+            tap(0x28)                      # dòng 3 = LEAVEMEALONE
+            info.append(("mũi tên", (m.g, m.i) == (1, 2)))
+            if shots:
+                shoot("bang-cheat.png")
+            tap(0x0D, 3)
+            got = received()
+            info.append(("Enter chạy mã", "".join(
+                k for k in got if len(k) == 1).upper() == "LEAVEMEALONE"))
+            info.append(("game không nhận phím thừa", not any(
+                k in got for k in ("Down", "Right", "Return"))))
+            info.append(("đóng sau khi chọn", not m.is_open))
+
+            tap(0x2D)
+            info.append(("nhớ vị trí", (m.g, m.i) == (1, 2)))
+
+            def mouse():
+                for _ in range(12):
+                    winapi.u32.mouse_event(1, 0, 8, 0, 0)
+                    time.sleep(0.02)
+            in_thread(app, mouse)
+            want = [x[0] for x in profiles.GTA_VC["cheats"]][m.i]
+            info.append(("chuột rê chọn dòng", m.mouse and m.i != 2))
+            if shots:
+                shoot("bang-chuot.png")
+            before = len(received())
+
+            def click():
+                winapi.u32.mouse_event(2, 0, 0, 0, 0)
+                time.sleep(0.05)
+                winapi.u32.mouse_event(4, 0, 0, 0, 0)
+            in_thread(app, click, 3.5)
+            got = received()[before:]
+            info.append(("bấm chuột chạy mã", "".join(
+                k for k in got if len(k) == 1).upper() == want))
+            info.append(("game không bị bấm chuột", "CLICK" not in got))
+
+            tap(0x2D)
+            tap(0x1B)
+            info.append(("Esc đóng", not m.is_open))
+            in_thread(app, lambda: hold(0x2D, 1.2), 0.2)
+            info.append(("giữ lâu vẫn mở", m.is_open))
+            tap(0x2D)
+            info.append(("phím tắt đóng", not m.is_open))
+            pump(app, 0.3)
+            info.append(("không tự mở lại", not m.is_open))
+        finally:
+            app.menu.close()
+            c.kill()
+            names.pop()
+            pump(app, 0.5)
+        fail = [n for n, ok in info if not ok]
+        return len(info) == 14 and not fail, "%d mục, hỏng: %s" % (
+            len(info), fail)
+
+    def shoot(name):
+        from PIL import ImageGrab
+        pump(app, 0.3)
+        ImageGrab.grab().save(os.path.join(shots, name))
+
+    def t_source():
+        """Cửa sổ giả lớp Valve001 phải nhận đúng lệnh console."""
+        got, ready, u = [], threading.Event(), winapi.u32
+        proto = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wt.HWND, wt.UINT,
+                                   wt.WPARAM, wt.LPARAM)
+
+        class WC(ctypes.Structure):
+            _fields_ = [("style", wt.UINT), ("proc", proto),
+                        ("a", ctypes.c_int), ("b", ctypes.c_int),
+                        ("inst", wt.HANDLE), ("icon", wt.HANDLE),
+                        ("cur", wt.HANDLE), ("bg", wt.HANDLE),
+                        ("menu", wt.LPCWSTR), ("name", wt.LPCWSTR)]
+        u.DefWindowProcW.restype = ctypes.c_ssize_t
+        u.DefWindowProcW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+        u.CreateWindowExW.restype = wt.HWND
+        u.CreateWindowExW.argtypes = [
+            wt.DWORD, wt.LPCWSTR, wt.LPCWSTR, wt.DWORD] + [ctypes.c_int] * 4 \
+            + [wt.HWND, wt.HANDLE, wt.HANDLE, ctypes.c_void_p]
+
+        def proc(h, msg, w, l):
+            if msg == 0x4A:
+                cd = ctypes.cast(l, ctypes.POINTER(winapi.COPYDATA)).contents
+                got.append((cd.dwData, cd.lpData, cd.cbData))
+                return 1
+            return u.DefWindowProcW(h, msg, w, l)
+        cb = proto(proc)
+
+        def window():
+            wc = WC(proc=cb, name="Valve001")
+            u.RegisterClassW(ctypes.byref(wc))
+            u.CreateWindowExW(0, "Valve001", "gia", 0, 0, 0, 9, 9, None, None,
+                              None, None)
+            ready.set()
+            msg = wt.MSG()
+            while u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                u.DispatchMessageW(ctypes.byref(msg))
+        threading.Thread(target=window, daemon=True).start()
+        ready.wait(3)
+        ok = winapi.source_command(os.getpid(), "give rifle_m60")
+        return ok and got == [(0, b"give rifle_m60", 15)], repr(got)
+
+    def t_groups():
+        n = {k: sum(len(v) for _, v in app.menu_groups(k, 1))
+             for k in ("gta", "cossacks", "ra2", "l4d1", "l4d2", None)}
+        empty = [k for k in n for g in app.menu_groups(k, 1) if not g[1]]
+        import trainer
+        names = [trainer.which_game("x.exe", t)[0] for t in (
+            "GTA: Vice City", "Left 4 Dead 2 - Direct3D 9", "Left 4 Dead")]
+        return (not empty and n["gta"] == 68 and n["l4d2"] > 45
+                and names == ["gta", "l4d2", "l4d1"]
+                and trainer.which_game("chrome.exe", "gta vice city")[0]
+                is None), "%r %r" % (n, names)
 
     def t_cfg():
         import tempfile
@@ -223,8 +391,10 @@ def run(app, out_path, shots=None):
                      ("gõ phím hoa/thường", t_type_case),
                      ("gõ kiểu PostMessage", t_post),
                      ("phím nóng Ctrl+Shift+1..8", t_hot),
-                     ("chọn mã bằng Ctrl+Shift+Xuống", t_nav),
-                     ("ẩn/hiện bằng Insert", t_toggle),
+                     ("ẩn/hiện cửa sổ bằng Ctrl+Shift+0", t_toggle),
+                     ("nội dung bảng cheat từng game", t_groups),
+                     ("bảng cheat trên game giả", t_menu),
+                     ("gửi lệnh cho game Source", t_source),
                      ("Left 4 Dead 2: tìm game, ghi cfg, lệnh mở", t_cfg),
                      ("phân biệt phím Numpad", t_numpad),
                      ("phím trùng tự xóa", t_dup)):

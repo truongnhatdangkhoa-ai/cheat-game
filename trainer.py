@@ -11,6 +11,7 @@ from tkinter import messagebox, ttk
 
 import l4d
 import profiles
+import quickmenu
 import winapi
 from version import VERSION
 
@@ -119,6 +120,31 @@ def find_game_pid(profile):
             or winapi.find_pid_by_title(profile.get("titles", [])))
 
 
+# Phím mở bảng cheat: tên hiển thị -> mã phím Windows
+MENU_KEYS = {"Insert": 0x2D, "Home": 0x24, "End": 0x23, "Delete": 0x2E,
+             "Pause": 0x13, "Scroll Lock": 0x91}
+MENU_KEYS.update({"F%d" % n: 0x6F + n for n in range(1, 13)})
+
+GAMES = [("gta", profiles.GTA_VC), ("cossacks", profiles.COSSACKS),
+         ("ra2", profiles.RA2),
+         ("l4d2", {"name": "Left 4 Dead 2", "processes": [l4d.L4D2["exe"]],
+                   "titles": ["left 4 dead 2"]}),
+         ("l4d1", {"name": "Left 4 Dead", "processes": [l4d.L4D1["exe"]],
+                   "titles": ["left 4 dead"]})]
+
+
+def which_game(exe, title):
+    exe, title = exe.lower(), title.lower()
+    for key, p in GAMES:
+        if exe in p["processes"]:
+            return key, p
+    if exe not in winapi.NON_GAME_EXES:
+        for key, p in GAMES:
+            if any(s in title for s in p.get("titles", [])):
+                return key, p
+    return None, None
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -140,10 +166,6 @@ class App(tk.Tk):
         self.cos_blocks = []
         self.visible = True
         self.toggle_prev = False
-        self.attributes("-topmost", True)   # luôn nằm trên game
-        self.attributes("-alpha", 0.92)
-
-        self.nav_prev = [False] * 3
         nb = self.nb = ttk.Notebook(self)
         nb.pack(fill="both", expand=True, padx=8, pady=8)
         self._build_gta(nb)
@@ -154,17 +176,26 @@ class App(tk.Tk):
         self._build_scanner(nb)
         bar = ttk.Frame(self)
         bar.pack(fill="x", side="bottom")
-        ttk.Label(bar, text="Ẩn/hiện: Insert hoặc Ctrl+Shift+0   |   Độ mờ:").pack(
+        ttk.Label(bar, text="Phím mở bảng cheat trong game:").pack(
             side="left", padx=4)
-        ttk.Scale(bar, from_=0.4, to=1.0, value=0.92, length=110,
-                  command=lambda v: self.attributes("-alpha", float(v))
-                  ).pack(side="left")
+        key = l4d.load_settings().get("menu_key")
+        self.menu_key = tk.StringVar(
+            value=key if key in MENU_KEYS else "Insert")
+        box = ttk.Combobox(bar, textvariable=self.menu_key, width=11,
+                           state="readonly", values=list(MENU_KEYS))
+        box.pack(side="left")
+        box.bind("<<ComboboxSelected>>", lambda e: l4d.save_settings(
+            "menu_key", self.menu_key.get()))
+        ttk.Label(bar, text="Ẩn/hiện cửa sổ này: Ctrl+Shift+0").pack(
+            side="right", padx=4)
         ttk.Label(self, textvariable=self.status, relief="sunken",
                   anchor="w").pack(fill="x", side="bottom")
 
         if not winapi.IS_WIN:
             self.status.set("Cảnh báo: không phải Windows, các tính năng "
                             "game sẽ không hoạt động.")
+        self.menu = quickmenu.QuickMenu(self)
+        self.menu_prev = False
         self.after(50, self._poll_hotkeys)
         self.after(100, self._freeze_tick)
 
@@ -173,11 +204,11 @@ class App(tk.Tk):
         f = ttk.Frame(nb, padding=10)
         nb.add(f, text="GTA Vice City")
         ttk.Label(f, justify="left",
-                  text="Mở game, vào trong màn chơi. Chọn mã rồi bấm \"Gõ mã\" "
-                       "(hoặc bấm đúp).\nKHÔNG CÓ CHUỘT trong game: giữ Ctrl+Shift rồi nhấn Lên/Xuống "
-                       "để chọn mã, End để gõ.\nPhím nóng nhanh: Ctrl+Shift+1..8 "
-                       "(xem bên dưới). GTA VC không có mã tiền,\n"
-                       "muốn sửa tiền hãy dùng tab Quét bộ nhớ.\n"
+                  text="TRONG GAME: nhấn phím mở bảng (mặc định Insert) để hiện "
+                       "bảng cheat.\nDùng mũi tên hoặc chuột để chọn, Enter "
+                       "hoặc bấm chuột để chạy, Esc để đóng.\n"
+                       "Game phải để Windowed hoặc Borderless. GTA VC không có "
+                       "mã tiền, muốn sửa tiền dùng tab Quét bộ nhớ.\n"
                        "QUAN TRỌNG: tắt Unikey / bộ gõ tiếng Việt (chuyển sang E), "
                        "nếu không mã dễ bị đổi chữ."
                   ).pack(anchor="w", pady=(0, 6))
@@ -251,19 +282,6 @@ class App(tk.Tk):
             self.status.set("Nếu Notepad hiện chữ ASPIRINE: gửi phím hoạt động.")
         threading.Thread(target=work, daemon=True).start()
 
-    def gta_move(self, delta):
-        """Di chuyển vùng chọn trong danh sách bằng phím (khi không có chuột)."""
-        n = self.gta_list.size()
-        if not n:
-            return
-        sel = self.gta_list.curselection()
-        idx = (sel[0] if sel else -1) + delta
-        idx = max(0, min(n - 1, idx))
-        self.gta_list.selection_clear(0, "end")
-        self.gta_list.selection_set(idx)
-        self.gta_list.activate(idx)
-        self.gta_list.see(idx)
-
     def gta_send_selected(self):
         sel = self.gta_list.curselection()
         if sel:
@@ -272,12 +290,13 @@ class App(tk.Tk):
     def gta_cheat(self, code):
         self.send_cheat(profiles.GTA_VC, code)
 
-    def send_cheat(self, profile, code, enter=False, case_sensitive=False):
+    def send_cheat(self, profile, code, enter=False, case_sensitive=False,
+                   pid=None):
         """Focus game, (Enter) + gõ mã + (Enter). Chạy ở luồng riêng."""
         code = "".join(ch for ch in code if ch.isalnum())
         if not code:
             return
-        pid = find_game_pid(profile)
+        pid = pid or find_game_pid(profile)
         if not pid:
             self.status.set("Không thấy %s đang chạy (tên exe có thể "
                             "khác, xem tab Quét bộ nhớ)." % profile["name"])
@@ -756,65 +775,96 @@ class App(tk.Tk):
 
     # ---------------------------------------------------------- hotkeys
     def toggle_visible(self):
-        """Ẩn/hiện mà KHÔNG giành focus của game (tránh game bị out/minimize)."""
-        if winapi.IS_WIN:
-            hwnd = winapi.toplevel_hwnd(self.winfo_id())
-            self.visible = not self.visible
-            winapi.show_window(hwnd, self.visible)
-            if self.visible:
-                self.attributes("-topmost", True)
-            return
-        if self.visible:
-            self.withdraw()
-        else:
-            self.deiconify()
+        """Ẩn/hiện cửa sổ chính mà không giành focus của game."""
         self.visible = not self.visible
+        winapi.show_window(winapi.root_hwnd(self.winfo_id()), self.visible)
+
+    # ------------------------------------------------- bảng cheat nhanh
+    def menu_groups(self, key, pid):
+        """Nội dung bảng cho từng game: [(nhóm, [(chữ, hàm chạy)])]."""
+        if key == "gta":
+            cheats = profiles.GTA_VC["cheats"]
+            rows = [("Hay dùng", d, c) for f in profiles.GTA_VC["favorites"]
+                    for c, d, _ in cheats if c == f]
+            rows += [(g, d, c) for c, d, g in cheats]
+            out = {}
+            for g, d, c in rows:
+                out.setdefault(g, []).append((d, lambda c=c: self.send_cheat(
+                    profiles.GTA_VC, c, pid=pid)))
+            return list(out.items())
+        if key == "cossacks":
+            return [("Mã cheat", [(d, lambda c=c: self.send_cheat(
+                profiles.COSSACKS, c, enter=True, case_sensitive=True,
+                pid=pid)) for c, d in profiles.COSSACKS["cheats"]]),
+                    ("Nạp nhiều tài nguyên", [
+                        ("Gõ 'money' %d lần" % n,
+                         lambda n=n: self.send_cheat_repeat(
+                             profiles.COSSACKS, "money", n))
+                        for n in (5, 20, 100)])]
+        if key == "ra2":
+            return [("Tiền (dò số tiền ở cửa sổ app trước)", [
+                ("Đặt tiền theo số đã nhập", self.ra2_write),
+                ("Giữ cố định tiền", self.ra2_freeze),
+                ("Bỏ giữ tiền", self.ra2_frozen.clear)])]
+        if key in ("l4d1", "l4d2"):
+            tab = self.l4d1 if key == "l4d1" else self.l4d2
+            return [(g, [(d, lambda c=c: self.send_source(pid, c))
+                         for d, c in items])
+                    for g, items in l4d.menu_groups(tab.prof,
+                                                    tab.choice()[1])]
+        # game chạy toàn màn hình nhưng không nhận ra tên: cho chọn cả hai loại mã
+        return [(name + ": " + g, items) for k, name in (
+            ("gta", "Vice City"), ("cossacks", "Cossacks"))
+            for g, items in self.menu_groups(k, pid)]
+
+    def send_source(self, pid, cmd):
+        def work():
+            ok = winapi.source_command(pid, cmd)
+            log("source_command %r -> %s" % (cmd, ok))
+            self.status.set(("Đã gửi: " if ok else "Game không nhận lệnh: ")
+                            + cmd)
+        threading.Thread(target=work, daemon=True).start()
+
+    def open_menu(self):
+        info = winapi.foreground_info()
+        if not info or info[0] == os.getpid():
+            return False
+        pid, exe, title, rect = info
+        key, p = which_game(exe, title)
+        if key is None and (exe.lower() in winapi.NON_GAME_EXES
+                            or not winapi.is_fullscreen(rect)):
+            return False           # đang ở app khác, không phải game
+        ok = self.menu.open(p["name"] if p else "Chọn mã cheat",
+                            self.menu_groups(key, pid), pid, rect,
+                            MENU_KEYS[self.menu_key.get()])
+        log("mở bảng cheat: %s (%s) %r -> %s" % (key, exe, title, ok))
+        return ok
 
     def _poll_hotkeys(self):
-        if winapi.IS_WIN:
-            down = winapi.is_key_down(0x2D) or (   # Insert hoặc Ctrl+Shift+0
-                winapi.is_key_down(0x11) and winapi.is_key_down(0x10)
-                and winapi.is_key_down(0x30))
+        if winapi.IS_WIN and not self.menu.is_open:
+            down = winapi.is_key_down(MENU_KEYS[self.menu_key.get()])
+            if down and not self.menu_prev:
+                self.open_menu()
+            self.menu_prev = down
+            combo = winapi.is_key_down(0x11) and winapi.is_key_down(0x10)
+            down = combo and winapi.is_key_down(0x30)
             if down and not self.toggle_prev:
                 self.toggle_visible()
             self.toggle_prev = down
-        if winapi.IS_WIN and winapi.is_key_down(0x11) \
-                and winapi.is_key_down(0x10):
             for i, vk in enumerate(HOTKEY_VKS):
-                down = winapi.is_key_down(vk)
+                down = combo and winapi.is_key_down(vk)
                 if down and not self.hot_prev[i] and i < len(self.hot_actions):
                     log("phím nóng Ctrl+Shift+%d" % (i + 1))
                     self.status.set("Phím nóng %d được nhận" % (i + 1))
                     self.hot_actions[i]()
                 self.hot_prev[i] = down
-        else:
-            self.hot_prev = [False] * 9
-        self._poll_nav()
-        self.after(50, self._poll_hotkeys)
-
-    def _poll_nav(self):
-        """Điều khiển danh sách GTA bằng bàn phím: Ctrl+Shift + Lên/Xuống/End."""
-        if not (winapi.IS_WIN and self.visible):
-            return
-        try:
-            on_gta = self.nb.tab(self.nb.select(), "text") == "GTA Vice City"
-        except tk.TclError:
-            return
-        held = winapi.is_key_down(0x11) and winapi.is_key_down(0x10)
-        keys = (0x26, 0x28, 0x23)           # Lên, Xuống, End (tránh Enter: ENB dùng Shift+Enter)
-        for i, vk in enumerate(keys):
-            down = held and winapi.is_key_down(vk)
-            if down and not self.nav_prev[i] and on_gta:
-                if i == 0:
-                    self.gta_move(-1)
-                elif i == 1:
-                    self.gta_move(1)
-                else:
-                    self.gta_send_selected()
-            self.nav_prev[i] = down
+        self.after(20, self._poll_hotkeys)
 
 
 if __name__ == "__main__":
+    if "--gia-game" in sys.argv:          # game giả cho tự kiểm tra
+        import selftest
+        sys.exit(selftest.fake_game(sys.argv[-1]))
     if "--tu-kiem" in sys.argv:
         import selftest
         args = sys.argv[sys.argv.index("--tu-kiem") + 1:]

@@ -50,7 +50,7 @@ jobs:
           $t = "$env:RUNNER_TEMP\chay-thu"; New-Item -ItemType Directory -Force $t | Out-Null
           Copy-Item dist\GameTrainer.exe $t
           $p = Start-Process "$t\GameTrainer.exe" -ArgumentList '--tu-kiem', "$t\kq.txt" -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'File .exe treo quá 2 phút' }
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw 'File .exe treo quá 4 phút' }
           if (-not (Test-Path "$t\kq.txt")) { throw 'File .exe không chạy được (không có kết quả)' }
           Get-Content "$t\kq.txt" -Encoding utf8
           if (-not (Select-String -Path "$t\kq.txt" -Pattern 'KET QUA: DAT' -Quiet)) {
@@ -81,7 +81,7 @@ jobs:
             kq-nguon.txt
 
       - name: Đẩy ảnh giao diện lên nhánh ci-shots để xem lại
-        if: always() && github.event_name == 'push'
+        if: always() && github.event_name != 'pull_request'
         continue-on-error: true
         shell: bash
         run: |
