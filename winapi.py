@@ -29,6 +29,12 @@ if IS_WIN:
     k32.VirtualQueryEx.restype = ctypes.c_size_t
     k32.CreateToolhelp32Snapshot.restype = wt.HANDLE
     k32.CreateToolhelp32Snapshot.argtypes = [wt.DWORD, wt.DWORD]
+    k32.GetExitCodeProcess.argtypes = [wt.HANDLE, ctypes.c_void_p]
+    k32.GetProcessTimes.argtypes = [wt.HANDLE] + [ctypes.c_void_p] * 4
+    k32.QueryFullProcessImageNameW.argtypes = [wt.HANDLE, wt.DWORD, wt.LPWSTR,
+                                               ctypes.c_void_p]
+    k32.Module32FirstW.argtypes = [wt.HANDLE, ctypes.c_void_p]
+    k32.Module32NextW.argtypes = [wt.HANDLE, ctypes.c_void_p]
     k32.Process32FirstW.argtypes = [wt.HANDLE, ctypes.c_void_p]
     k32.Process32NextW.argtypes = [wt.HANDLE, ctypes.c_void_p]
     u32.GetForegroundWindow.restype = wt.HWND
@@ -128,6 +134,75 @@ def find_pid_by_title(subs, exclude=NON_GAME_EXES):
     return hits[0] if hits else None
 
 
+def list_windows():
+    """[(pid, exe, tiêu đề)] của các cửa sổ đang hiện, trừ chính app này."""
+    _need_windows()
+    procs, own, out, seen = dict(list_processes()), os.getpid(), [], set()
+    EnumProc = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+
+    def cb(hwnd, _):
+        n = u32.GetWindowTextLengthW(hwnd)
+        if n > 0 and u32.IsWindowVisible(hwnd):
+            p = wt.DWORD()
+            u32.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+            if p.value != own and p.value not in seen:
+                buf = ctypes.create_unicode_buffer(n + 1)
+                u32.GetWindowTextW(hwnd, buf, n + 1)
+                seen.add(p.value)
+                out.append((p.value, procs.get(p.value, "?"), buf.value))
+        return True
+
+    u32.EnumWindows(EnumProc(cb), 0)
+    return out
+
+
+class MODULEENTRY32W(ctypes.Structure):
+    _fields_ = [
+        ("dwSize", wt.DWORD), ("th32ModuleID", wt.DWORD),
+        ("th32ProcessID", wt.DWORD), ("GlblcntUsage", wt.DWORD),
+        ("ProccntUsage", wt.DWORD), ("modBaseAddr", ctypes.c_void_p),
+        ("modBaseSize", wt.DWORD), ("hModule", wt.HANDLE),
+        ("szModule", wt.WCHAR * 256), ("szExePath", wt.WCHAR * 260),
+    ]
+
+
+def list_modules(pid):
+    """[(tên, địa chỉ gốc, kích thước)] của file .exe/.dll trong tiến trình."""
+    _need_windows()
+    snap = k32.CreateToolhelp32Snapshot(0x8 | 0x10, pid)
+    out = []
+    e = MODULEENTRY32W()
+    e.dwSize = ctypes.sizeof(e)
+    ok = k32.Module32FirstW(snap, ctypes.byref(e))
+    while ok:
+        out.append((e.szModule.lower(), e.modBaseAddr, e.modBaseSize))
+        ok = k32.Module32NextW(snap, ctypes.byref(e))
+    k32.CloseHandle(snap)
+    return out
+
+
+_ANTICHEAT = ("easyanticheat", "battleye", "start_protected_game",
+              "xigncode", "gameguard", "vanguard")
+
+
+def has_anticheat(pid):
+    """Thư mục game có phần mềm chống gian lận: đó là game online, không đụng vào."""
+    h = k32.OpenProcess(0x1000, False, pid)
+    if not h:
+        return False
+    buf = ctypes.create_unicode_buffer(1024)
+    n = wt.DWORD(1024)
+    ok = k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n))
+    k32.CloseHandle(h)
+    if not ok:
+        return False
+    try:
+        names = os.listdir(os.path.dirname(buf.value))
+    except OSError:
+        return False
+    return any(a in x.lower() for x in names for a in _ANTICHEAT)
+
+
 class MBI(ctypes.Structure):
     _fields_ = [
         ("BaseAddress", ctypes.c_void_p), ("AllocationBase", ctypes.c_void_p),
@@ -172,6 +247,21 @@ class Process:
                                     len(data), ctypes.byref(n))
         return bool(ok) and n.value == len(data)
 
+    def alive(self):
+        code = wt.DWORD()
+        return bool(self.h and k32.GetExitCodeProcess(
+            self.h, ctypes.byref(code)) and code.value == 259)
+
+    def created(self):
+        """Thời điểm tiến trình bắt đầu, để biết game đã mở lại hay chưa."""
+        t = [ctypes.c_ulonglong() for _ in range(4)]
+        k32.GetProcessTimes(self.h, *[ctypes.byref(x) for x in t])
+        return t[0].value
+
+    def all_regions(self):
+        """Vùng nhớ ghi được của cả game 32-bit lẫn 64-bit."""
+        return self.regions(0x7FFFFFFFFFFF, skip_mapped=True)
+
     def read_i32(self, addr):
         d = self.read(addr, 4)
         return struct.unpack("<i", d)[0] if d and len(d) == 4 else None
@@ -179,7 +269,7 @@ class Process:
     def write_i32(self, addr, value):
         return self.write(addr, struct.pack("<i", value))
 
-    def regions(self, max_addr=0x7FFFFFFF):
+    def regions(self, max_addr=0x7FFFFFFF, skip_mapped=False):
         """Sinh (địa_chỉ, kích_thước) các vùng nhớ ghi được, đã cấp phát."""
         addr = 0
         mbi = MBI()
@@ -191,7 +281,7 @@ class Process:
             base = mbi.BaseAddress or 0
             size = mbi.RegionSize
             if (mbi.State == 0x1000 and mbi.Protect in _WRITABLE
-                    and not mbi.Protect & 0x100):
+                    and not (skip_mapped and mbi.Type == 0x40000)):
                 yield base, size
             addr = base + size
 

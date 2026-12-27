@@ -24,7 +24,7 @@ Game phải ở chế độ **Windowed hoặc Borderless**; Fullscreen độc qu
   Tool tự focus cửa sổ game và gõ mã cheat có sẵn của game.
 - **Cossacks**: chỉ cho chơi đơn/skirmish. Bấm nút, tool tự bấm Enter, gõ mã, bấm Enter.
   Mã: `money`, `supervizor`, `izmena`, `multitvar`, `www`, `VICTORY` (nguồn: các trang cheat công khai,
-  một số bản có thể khác). Nếu tool báo không thấy game, xem tên exe ở tab Quét bộ nhớ
+  một số bản có thể khác). Nếu tool báo không thấy game, xem tên exe ở tab Dò giá trị
   rồi thêm vào `profiles.COSSACKS["processes"]`.
 - **Red Alert 2**: dò số credits hiển thị trong bộ nhớ rồi Ghi hoặc Giữ cố định (tiền vô hạn). Chỉ cho chơi đơn.
   Chưa có xây tức thì / hiện bản đồ (cần địa chỉ riêng theo phiên bản).
@@ -32,10 +32,13 @@ Game phải ở chế độ **Windowed hoặc Borderless**; Fullscreen độc qu
   offline với bot. Game đang mở sẵn thì bấm **Chép lệnh** và dán vào console (`~`).
   App luôn mở game với `-insecure` và `sv_lan 1` để không dính server có VAC.
   Muốn gỡ phím: gõ console `exec trainer_l4d2_off` (hoặc `exec trainer_l4d_off`). Danh sách lệnh nằm trong `l4d.py`.
-- **Quét bộ nhớ**: dùng cho game offline khác (kể cả Asphalt bản PC chạy
-  hoàn toàn offline). Gắn vào tiến trình, quét giá trị hiện tại (vd tiền),
-  đổi giá trị trong game, lọc lại cho tới khi còn vài địa chỉ, rồi Ghi hoặc
-  Đóng băng. Đây là bộ quét int32, tìm game 32-bit nằm trong 2GB đầu.
+- **Dò giá trị** (kiểu Cheat Engine): tìm và sửa tiền, máu, đạn, điểm... trong game offline 32-bit và 64-bit.
+  1. Trong game nhấn phím mở bảng, chọn nhóm "Dò giá trị" -> "Dò số mới", gõ số đang hiện.
+  2. Làm số đó đổi, rồi "Lọc: nhập số bây giờ". Lặp lại tới khi còn vài kết quả.
+  3. Chọn "ĐỔI kết quả thành..." hoặc "GIỮ CỐ ĐỊNH ở số...".
+  Thanh máu không có số: dùng "Dò khi chưa biết số" rồi lọc đã tăng / đã giảm / không đổi.
+  Giá trị đã lưu được nhớ theo từng game; dòng nào ghi "cần dò lại" là địa chỉ tạm, đổi mỗi lần mở game.
+  Không hỗ trợ game có chống gian lận và Left 4 Dead (có VAC, dùng lệnh có sẵn).
 
 ## Thêm game mới
 Thêm một profile vào `profiles.py` (tên tiến trình + cheat code hoặc lệnh).

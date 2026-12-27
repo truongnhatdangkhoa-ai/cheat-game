@@ -13,6 +13,7 @@ from tkinter import messagebox, ttk
 import l4d
 import profiles
 import quickmenu
+import values
 import winapi
 from version import VERSION
 
@@ -168,13 +169,10 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Game Trainer %s (chỉ cho game offline)" % VERSION)
-        self.geometry("680x700")
+        self.geometry("700x740")
         self.status = Status("Sẵn sàng.")
         self.hot_actions = []      # danh sách hàm gắn Ctrl+Shift+1..9
         self.hot_prev = [False] * 9
-        self.scanner = None
-        self.scan_proc = None
-        self.frozen = {}           # địa chỉ -> giá trị
         self.last_pid = None       # game gần nhất đã gửi cheat
         self.use_post = tk.BooleanVar(value=False)
         self.stop_repeat = False
@@ -192,7 +190,7 @@ class App(tk.Tk):
         self._build_ra2(nb)
         self.l4d2 = l4d.L4dTab(self, nb, l4d.L4D2, make_key_entry)
         self.l4d1 = l4d.L4dTab(self, nb, l4d.L4D1, make_key_entry)
-        self._build_scanner(nb)
+        self.values = values.ValueTool(self, nb)
         bar = ttk.Frame(self)
         bar.pack(fill="x", side="bottom")
         ttk.Label(bar, text="Phím mở bảng cheat trong game:").pack(
@@ -227,7 +225,7 @@ class App(tk.Tk):
                        "bảng cheat.\nDùng mũi tên hoặc chuột để chọn, Enter "
                        "hoặc bấm chuột để chạy, Esc để đóng.\n"
                        "Game phải để Windowed hoặc Borderless. GTA VC không có "
-                       "mã tiền, muốn sửa tiền dùng tab Quét bộ nhớ.\n"
+                       "mã tiền, muốn sửa tiền dùng tab Dò giá trị.\n"
                        "QUAN TRỌNG: tắt Unikey / bộ gõ tiếng Việt (chuyển sang E), "
                        "nếu không mã dễ bị đổi chữ."
                   ).pack(anchor="w", pady=(0, 6))
@@ -318,7 +316,7 @@ class App(tk.Tk):
         pid = pid or find_game_pid(profile)
         if not pid:
             self.status.set("Không thấy %s đang chạy (tên exe có thể "
-                            "khác, xem tab Quét bộ nhớ)." % profile["name"])
+                            "khác, xem tab Dò giá trị)." % profile["name"])
             return
 
         self.last_pid = pid
@@ -407,7 +405,7 @@ class App(tk.Tk):
         pid = find_game_pid(profiles.COSSACKS)
         if not pid:
             self.status.set("Không thấy Cossacks đang chạy (xem tên exe ở "
-                            "tab Quét bộ nhớ).")
+                            "tab Dò giá trị).")
             return False
         if not self.cos_proc or self.cos_proc.pid != pid:
             try:
@@ -505,7 +503,7 @@ class App(tk.Tk):
         pid = find_game_pid(profiles.RA2)
         if not pid:
             self.status.set("Không thấy Red Alert 2 đang chạy (xem tên exe "
-                            "ở tab Quét bộ nhớ, thêm vào profiles.RA2).")
+                            "ở tab Dò giá trị, thêm vào profiles.RA2).")
             return False
         if not self.ra2_proc or self.ra2_proc.pid != pid:
             try:
@@ -641,156 +639,10 @@ class App(tk.Tk):
             profiles.COSSACKS, self.cos_custom.get(), enter=True,
             case_sensitive=True)).pack(side="left")
 
-    # ----------------------------------------------------------- Scanner
-    def _build_scanner(self, nb):
-        f = ttk.Frame(nb, padding=10)
-        nb.add(f, text="Quét bộ nhớ (game khác)")
-        ttk.Label(f, justify="left",
-                  text="Dùng cho bất kỳ game OFFLINE nào. Quét số (vd tiền "
-                       "đang là 500), đổi giá trị trong game,\nrồi lọc lại "
-                       "cho đến khi còn ít địa chỉ, sau đó ghi hoặc đóng "
-                       "băng.").pack(anchor="w", pady=(0, 6))
-        row = ttk.Frame(f)
-        row.pack(fill="x")
-        ttk.Label(row, text="Tiến trình:").pack(side="left")
-        self.proc_var = tk.StringVar()
-        self.proc_box = ttk.Combobox(row, textvariable=self.proc_var,
-                                     width=34, state="readonly")
-        self.proc_box.pack(side="left", padx=6)
-        ttk.Button(row, text="Làm mới", command=self.refresh_procs).pack(
-            side="left")
-        ttk.Button(row, text="Gắn vào", command=self.attach).pack(
-            side="left", padx=4)
-
-        row = ttk.Frame(f)
-        row.pack(fill="x", pady=6)
-        ttk.Label(row, text="Giá trị:").pack(side="left")
-        self.scan_val = tk.StringVar()
-        ttk.Entry(row, textvariable=self.scan_val, width=12).pack(
-            side="left", padx=6)
-        ttk.Button(row, text="Quét lần đầu",
-                   command=self.first_scan).pack(side="left")
-        ttk.Button(row, text="Lọc: bằng giá trị",
-                   command=lambda: self.next_scan("exact")).pack(
-            side="left", padx=2)
-
-        row = ttk.Frame(f)
-        row.pack(fill="x")
-        for label, mode in (("Đã đổi", "changed"), ("Không đổi", "unchanged"),
-                            ("Tăng", "increased"), ("Giảm", "decreased")):
-            ttk.Button(row, text="Lọc: " + label,
-                       command=lambda m=mode: self.next_scan(m)).pack(
-                side="left", padx=2)
-
-        self.result_list = tk.Listbox(f, height=12, selectmode="extended")
-        self.result_list.pack(fill="both", expand=True, pady=8)
-
-        row = ttk.Frame(f)
-        row.pack(fill="x")
-        ttk.Label(row, text="Giá trị mới:").pack(side="left")
-        self.write_val = tk.StringVar()
-        ttk.Entry(row, textvariable=self.write_val, width=12).pack(
-            side="left", padx=6)
-        ttk.Button(row, text="Ghi", command=self.write_selected).pack(
-            side="left")
-        ttk.Button(row, text="Đóng băng",
-                   command=self.freeze_selected).pack(side="left", padx=4)
-        ttk.Button(row, text="Bỏ đóng băng",
-                   command=lambda: self.frozen.clear()).pack(side="left")
-        self.refresh_procs()
-
-    def refresh_procs(self):
-        if not winapi.IS_WIN:
-            return
-        names = sorted({"%s (%d)" % (exe, pid)
-                        for pid, exe in winapi.list_processes()},
-                       key=str.lower)
-        self.proc_box["values"] = names
-
-    def attach(self):
-        sel = self.proc_var.get()
-        if not sel:
-            return
-        pid = int(sel.rsplit("(", 1)[1].rstrip(")"))
-        try:
-            self.scan_proc = winapi.Process(pid)
-        except OSError as e:
-            messagebox.showerror("Lỗi", str(e))
-            return
-        self.scanner = winapi.Scanner(self.scan_proc)
-        self.status.set("Đã gắn vào " + sel)
-
-    def _need_scanner(self):
-        if not self.scanner:
-            messagebox.showinfo("Chưa gắn", "Hãy chọn tiến trình và Gắn vào.")
-            return False
-        return True
-
-    def _int_or_none(self, s):
-        try:
-            return int(s.strip())
-        except ValueError:
-            return None
-
-    def first_scan(self):
-        if not self._need_scanner():
-            return
-        v = self._int_or_none(self.scan_val.get())
-        if v is None:
-            messagebox.showerror("Lỗi", "Nhập một số nguyên.")
-            return
-        self.status.set("Đang quét...")
-        self.update_idletasks()
-        n = self.scanner.first_scan(v)
-        self._show_results(n)
-
-    def next_scan(self, mode):
-        if not self._need_scanner():
-            return
-        v = None
-        if mode == "exact":
-            v = self._int_or_none(self.scan_val.get())
-            if v is None:
-                messagebox.showerror("Lỗi", "Nhập một số nguyên.")
-                return
-        n = self.scanner.next_scan(mode, v)
-        self._show_results(n)
-
-    def _show_results(self, n):
-        self.result_list.delete(0, "end")
-        for addr, val in list(self.scanner.results.items())[:200]:
-            self.result_list.insert("end", "0x%08X = %d" % (addr, val))
-        note = " (bị cắt bớt, hãy quét lại với số cụ thể hơn)" \
-            if self.scanner.truncated else ""
-        self.status.set("Còn %d địa chỉ%s." % (n, note))
-
-    def _selected_addrs(self):
-        return [int(self.result_list.get(i).split(" ")[0], 16)
-                for i in self.result_list.curselection()]
-
-    def write_selected(self):
-        v = self._int_or_none(self.write_val.get())
-        if v is None or not self._need_scanner():
-            return
-        ok = sum(self.scan_proc.write_i32(a, v)
-                 for a in self._selected_addrs())
-        self.status.set("Đã ghi %d địa chỉ." % ok)
-
-    def freeze_selected(self):
-        v = self._int_or_none(self.write_val.get())
-        if v is None or not self._need_scanner():
-            return
-        for a in self._selected_addrs():
-            self.frozen[a] = v
-        self.status.set("Đang đóng băng %d địa chỉ." % len(self.frozen))
-
     def _freeze_tick(self):
         if self.ra2_proc and self.ra2_frozen:
             for a, v in self.ra2_frozen.items():
                 self.ra2_proc.write_i32(a, v)
-        if self.scan_proc and self.frozen:
-            for a, v in self.frozen.items():
-                self.scan_proc.write_i32(a, v)
         self.after(100, self._freeze_tick)
 
     # ---------------------------------------------------------- hotkeys
@@ -822,7 +674,7 @@ class App(tk.Tk):
                              profiles.COSSACKS, "money", n))
                         for n in (5, 20, 100)])]
         if key == "ra2":
-            return [("Tiền (dò số tiền ở cửa sổ app trước)", [
+            return [("Tiền đã dò ở tab Red Alert 2", [
                 ("Đặt tiền theo số đã nhập", self.ra2_write),
                 ("Giữ cố định tiền", self.ra2_freeze),
                 ("Bỏ giữ tiền", self.ra2_frozen.clear)])]
@@ -836,6 +688,13 @@ class App(tk.Tk):
         return [(name + ": " + g, items) for k, name in (
             ("gta", "Vice City"), ("cossacks", "Cossacks"))
             for g, items in self.menu_groups(k, pid)]
+
+    def notify(self, text):
+        """Báo ở dòng trạng thái và hiện nhanh trên game."""
+        self.status.set(text)
+        if winapi.IS_WIN and winapi.foreground_pid() != os.getpid() \
+                and not self.menu.is_open:
+            self.menu.toast(text)
 
     def send_source(self, pid, cmd):
         def work():
@@ -851,11 +710,18 @@ class App(tk.Tk):
             return False
         pid, exe, title, rect = info
         key, p = which_game(exe, title)
-        if key is None and (exe.lower() in winapi.NON_GAME_EXES
-                            or not winapi.is_fullscreen(rect)):
+        if key is None and pid != self.values.pid and (
+                exe.lower() in winapi.NON_GAME_EXES
+                or not winapi.is_fullscreen(rect)):
             return False           # đang ở app khác, không phải game
-        ok = self.menu.open(p["name"] if p else "Chọn mã cheat",
-                            self.menu_groups(key, pid), pid, rect,
+        if key in ("l4d1", "l4d2"):          # có VAC: chỉ dùng lệnh của game
+            groups = self.menu_groups(key, pid)
+        elif key in ("gta", "cossacks"):
+            groups = self.menu_groups(key, pid) + self.values.menu_groups(pid)
+        else:
+            groups = self.values.menu_groups(pid) + self.menu_groups(key, pid)
+        ok = self.menu.open(p["name"] if p else title[:40] or exe, groups,
+                            pid, rect,
                             MENU_KEYS[self.menu_key.get()])
         log("mở bảng cheat: %s (%s) %r -> %s" % (key, exe, title, ok))
         return ok

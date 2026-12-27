@@ -19,7 +19,7 @@ with open(info, "w", encoding="utf-8") as f:
 """ % (nums, nums, VERSION, VERSION))
 
 a = Analysis(["trainer.py"], pathex=[SPECPATH], hiddenimports=["selftest"],
-             excludes=["PIL", "numpy"])
+             excludes=["PIL"])
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name="GameTrainer",
           console=False, upx=False, uac_admin=True, version=info)

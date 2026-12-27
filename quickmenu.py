@@ -10,7 +10,19 @@ ENTER, ESC, PGUP, PGDN = 0x0D, 0x1B, 0x21, 0x22
 ROWS = 14
 BG, ROW, SEL = "#10161d", "#d7dee6", "#1f6fd6"
 DIM, HEAD = "#8b98a5", "#ffffff"
+# phím gõ số khi bảng hỏi giá trị -> ký tự
+NUMBER_KEYS = {0x30 + n: str(n) for n in range(10)}
+NUMBER_KEYS.update({0x60 + n: str(n) for n in range(10)})
+NUMBER_KEYS.update({0xBD: "-", 0x6D: "-", 0xBE: ".", 0x6E: ".", 0xBC: "."})
+BACK = 0x08
 OFF = "+-9000+-9000"      # giấu cửa sổ ngoài màn hình, khỏi phải tắt/mở
+
+
+class Ask:
+    """Mục trong bảng cần nhập số trước khi chạy: fn(chữ đã nhập)."""
+
+    def __init__(self, question, fn):
+        self.question, self.fn = question, fn
 
 
 class Overlay:
@@ -50,6 +62,9 @@ class QuickMenu:
         self.remember = {}        # tên game -> (nhóm, dòng)
         self.grab = None
         self._note_job = None
+        self.ask = None           # Ask đang chờ nhập số
+        self.text = ""
+        self.pos = None
 
     # ------------------------------------------------------------ mở / đóng
     def open(self, title, groups, pid, rect, hotkey):
@@ -77,6 +92,7 @@ class QuickMenu:
             self.grab = None
             return False
         self.is_open = True
+        self.ask = None
         self.draw()
         x = left + int(40 * s)
         y = top + max(0, (bottom - top - self.h) // 2)
@@ -120,6 +136,9 @@ class QuickMenu:
 
     def _event(self, ev):
         kind, a = ev[0], ev[1]
+        if self.ask:
+            self._typing(kind, a)
+            return
         if kind == "move":
             self.mouse = True
             self.mx = max(0, min(self.w - 4, self.mx + a))
@@ -151,6 +170,18 @@ class QuickMenu:
             elif a in (ESC, "R", self.hotkey):
                 self.close()
 
+    def _typing(self, kind, a):
+        if kind == "down" and a == BACK:
+            self.text = self.text[:-1]
+        elif kind == "down" and a in NUMBER_KEYS and len(self.text) < 18:
+            self.text += NUMBER_KEYS[a]
+        elif kind == "up" and a in (ESC, "R"):
+            self.ask = None                 # quay lại danh sách
+        elif kind == "up" and a in (ENTER, "L") and self.text:
+            ask, text = self.ask, self.text
+            self.close()
+            ask.fn(text)
+
     def _row_at(self):
         r = int((self.my - self.y0) // self.rh)
         if 0 <= r < ROWS and self.first + r < len(self.items):
@@ -170,9 +201,12 @@ class QuickMenu:
 
     def _choose(self):
         label, action = self.items[self.i]
-        x, y = self.pos
+        if isinstance(action, Ask):
+            self.ask, self.text = action, ""
+            self.grab.keys = self.grab.keys | set(NUMBER_KEYS) | {BACK}
+            return
         self.close()
-        self.toast("▶ " + label, x, y)
+        self.toast("▶ " + label.strip())
         action()
 
     # ------------------------------------------------------------ vẽ
@@ -180,6 +214,9 @@ class QuickMenu:
         return ("Segoe UI", -int(size * self.s), "bold" if bold else "normal")
 
     def draw(self):
+        if self.ask:
+            self._draw_ask()
+            return
         if self.i < self.first:
             self.first = self.i
         elif self.i >= self.first + ROWS:
@@ -223,13 +260,29 @@ class QuickMenu:
                              x + 12 * k, y + 12 * k, fill="#ffffff",
                              outline="#000000")
 
-    def toast(self, text, x, y):
-        """Báo ngắn 1,5 giây ở góc bảng vừa đóng."""
+    def _draw_ask(self):
+        c, s, w = self.panel.cv, self.s, self.w
+        c.delete("all")
+        c.create_text(16 * s, 22 * s, anchor="w", text=self.title, fill=HEAD,
+                      font=self._font(18, True))
+        c.create_text(w / 2, 150 * s, text=self.ask.question, fill=ROW,
+                      font=self._font(16))
+        c.create_rectangle(40 * s, 180 * s, w - 40 * s, 236 * s,
+                           fill="#1b2530", outline=SEL, width=2)
+        c.create_text(w / 2, 208 * s, text=self.text + "|", fill=HEAD,
+                      font=self._font(28, True))
+        c.create_text(w / 2, 270 * s, fill=DIM, font=self._font(13),
+                      text="Gõ số   Enter: xác nhận   Esc: quay lại")
+
+    def toast(self, text):
+        """Báo ngắn 2 giây ở góc bảng vừa đóng."""
+        if not self.pos:
+            return
         c = self.note.cv
         c.delete("all")
         c.create_text(16 * self.s, 20 * self.s, anchor="w", text=text,
                       fill=HEAD, font=self._font(15, True))
-        self.note.show(x, y, self.w, int(40 * self.s))
+        self.note.show(*self.pos, self.w, int(40 * self.s))
         if self._note_job:
             self.app.after_cancel(self._note_job)
-        self._note_job = self.app.after(1500, self.note.hide)
+        self._note_job = self.app.after(2000, self.note.hide)

@@ -58,7 +58,18 @@ def fake_game(path):
     root.geometry("1000x700+0+0")
     root.configure(bg="#345")
     f = open(path, "w", encoding="utf-8", buffering=1)
-    root.bind("<KeyPress>", lambda e: f.write(e.keysym + "\n"))
+    money, hp = ctypes.c_int32(54321), ctypes.c_float(87.5)
+    f.write("HP@%d\n" % ctypes.addressof(hp))
+
+    def key(e):
+        if e.keysym == "F6":              # tiêu tiền, mất máu
+            money.value -= 321
+            hp.value -= 1.5
+        elif e.keysym == "F7":            # khai báo giá trị thật
+            f.write("MONEY=%d\n" % money.value)
+        else:
+            f.write(e.keysym + "\n")
+    root.bind("<KeyPress>", key)
     root.bind("<Button>", lambda e: f.write("CLICK\n"))
     root.lift()
     root.focus_force()
@@ -69,6 +80,8 @@ def fake_game(path):
 
 
 def run(app, out_path, shots=None):
+    import tempfile
+    os.environ["APPDATA"] = tempfile.mkdtemp()   # không đụng cài đặt thật
     lines, bad = [], 0
 
     def check(name, fn):
@@ -180,33 +193,141 @@ def run(app, out_path, shots=None):
             seen.append(bool(winapi.u32.IsWindowVisible(hwnd)))
         return seen == [False, True], repr(seen)
 
+    def start_game():
+        """Mở game giả, chờ nó lên trước. Trả về (tiến trình, đọc nhật ký)."""
+        import tempfile
+        import trainer
+        exe = [sys.executable] if getattr(sys, "frozen", False) else [
+            sys.executable, trainer.__file__]
+        path = os.path.join(tempfile.mkdtemp(), "game.txt")
+        c = subprocess.Popen(exe + ["--gia-game", path])
+
+        def received():
+            with open(path, encoding="utf-8") as h:
+                return h.read().split()
+        end = time.time() + 25
+        while time.time() < end:
+            pump(app, 0.3)
+            fg = winapi.foreground_info()
+            if os.path.exists(path) and fg and "gia lap" in fg[2]:
+                break
+        return c, received
+
+    def t_values():
+        """Dò, lọc, đổi và giữ một số trong game giả, hoàn toàn bằng bảng."""
+        names = profiles.GTA_VC["processes"]
+        names.append(os.path.basename(sys.executable).lower())
+        c, received = start_game()
+        m, v, info = app.menu, app.values, []
+
+        def pick(group, item):
+            tap(0x2D)
+            for _ in m.groups:
+                if m.groups[m.g][0].startswith(group):
+                    break
+                tap(0x27, 0.08)
+            for _ in m.items:
+                if m.items[m.i][0].strip().startswith(item):
+                    break
+                tap(0x28, 0.08)
+            if shots:
+                shoot("do-gia-tri.png")
+            tap(0x0D)
+
+        def number(text):
+            for ch in text:
+                tap(0x60 + int(ch), 0.05)
+            if shots:
+                shoot("nhap-so.png")
+            tap(0x0D, 0.3)
+            idle()
+
+        def idle():
+            end = time.time() + 60
+            pump(app, 0.2)
+            while v.busy and time.time() < end:
+                pump(app, 0.1)
+
+        def money():
+            tap(0x76, 0.4)
+            return [x for x in received() if x.startswith("MONEY=")][-1][6:]
+        try:
+            pick("Dò giá trị", "Dò số mới")
+            number("54321")
+            n1 = v.engine.count
+            tap(0x75, 0.4)
+            pick("Dò giá trị", "Lọc: nhập")
+            number("54000")
+            n2 = v.engine.count
+            info.append(("dò rồi lọc (%d -> %d)" % (n1, n2), 0 < n2 <= 50))
+            pick("Dò giá trị", "ĐỔI")
+            number("999999")
+            info.append(("đổi giá trị", money() == "999999"))
+            pick("Dò giá trị", "GIỮ")
+            number("777")
+            tap(0x75, 0.5)
+            info.append(("giữ cố định", money() == "777"))
+            pick("Giá trị đã lưu", "đổi")
+            number("888")
+            tap(0x75, 0.5)
+            info.append(("đổi số đang giữ", money() == "888"))
+            pick("Giá trị đã lưu", "[GIỮ]")
+            tap(0x75, 0.5)
+            info.append(("thả ra", money() == "567"))
+            got = [x for x in received() if len(x) == 1 or x in (
+                "Return", "Down", "Right", "BackSpace")]
+            info.append(("game không nhận số đã gõ", not got))
+
+            hp = int(received()[0][3:])
+            v.scan_first("unknown")
+            idle()
+            for op in ("unchanged", "decreased", "unchanged", "decreased"):
+                if op == "decreased":
+                    tap(0x75, 0.4)
+                v.scan_next(op)
+                idle()
+            info.append(("dò khi chưa biết số (còn %d)" % v.engine.count, any(
+                (a, d) == (hp, "<f4") for a, d, _ in v.engine.state.head(
+                    3_000_000))))
+            if shots:
+                app.nb.select(app.values.frame)
+                v._show_all()
+                app.lift()
+                pump(app, 1)
+                from PIL import ImageGrab
+                x, y = app.winfo_rootx(), app.winfo_rooty()
+                ImageGrab.grab((x, y, x + app.winfo_width(),
+                                y + app.winfo_height())).save(
+                    os.path.join(shots, "tab-do-gia-tri.png"))
+            v.detach()
+            info.append(("nạp lại danh sách", v.attach(c.pid) is None
+                         and len(v.entries) == 1 and v.entries[0].alive)
+                        if not getattr(sys, "frozen", False) else ("", True))
+            c.kill()
+            pump(app, 2)
+            info.append(("game tắt thì tự gỡ", v.proc is None or getattr(
+                sys, "frozen", False)))
+        finally:
+            m.close()
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(c.pid)],
+                           capture_output=True, creationflags=0x08000000)
+            names.pop()
+            v.detach()
+            pump(app, 0.5)
+        fail = [n for n, ok in info if not ok]
+        return len(info) == 9 and not fail, "%s; hỏng: %s" % (
+            [n for n, _ in info if "(" in n], fail)
+
     def tap(vk, after=0.25):
         in_thread(app, lambda: combo(vk), after)
 
     def t_menu():
         """Mở bảng trên một game giả, chọn bằng phím rồi bằng chuột."""
-        import tempfile
-        import trainer
-        exe = [sys.executable] if getattr(sys, "frozen", False) else [
-            sys.executable, trainer.__file__]
         names = profiles.GTA_VC["processes"]
         names.append(os.path.basename(sys.executable).lower())
-        d = tempfile.mkdtemp()
-        f = os.path.join(d, "game.txt")
-
-        def received():
-            with open(f, encoding="utf-8") as h:
-                return h.read().split()
-
-        c = subprocess.Popen(exe + ["--gia-game", f])
+        c, received = start_game()
         info = []
         try:
-            end = time.time() + 20
-            while time.time() < end:
-                pump(app, 0.3)
-                fg = winapi.foreground_info()
-                if os.path.exists(f) and fg and "Vice City" in fg[2]:
-                    break
             pid = winapi.foreground_pid()
             m = app.menu
             tap(0x2D)
@@ -261,7 +382,8 @@ def run(app, out_path, shots=None):
             info.append(("không tự mở lại", not m.is_open))
         finally:
             app.menu.close()
-            c.kill()
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(c.pid)],
+                           capture_output=True, creationflags=0x08000000)
             names.pop()
             pump(app, 0.5)
         fail = [n for n, ok in info if not ok]
@@ -394,6 +516,7 @@ def run(app, out_path, shots=None):
                      ("ẩn/hiện cửa sổ bằng Ctrl+Shift+0", t_toggle),
                      ("nội dung bảng cheat từng game", t_groups),
                      ("bảng cheat trên game giả", t_menu),
+                     ("dò giá trị trên game giả", t_values),
                      ("gửi lệnh cho game Source", t_source),
                      ("Left 4 Dead 2: tìm game, ghi cfg, lệnh mở", t_cfg),
                      ("phân biệt phím Numpad", t_numpad),

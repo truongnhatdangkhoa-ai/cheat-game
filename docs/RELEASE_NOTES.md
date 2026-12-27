@@ -1,6 +1,14 @@
 **Tải `GameTrainer.exe` ở mục Assets bên dưới, bấm đúp là chạy.** Không cần cài Python. Windows sẽ hỏi quyền Administrator, chọn Yes.
 
-**Cách dùng mới ở 1.2.0**
+**Có gì mới ở 1.3.0: Dò giá trị (kiểu Cheat Engine)**
+- Tìm và sửa tiền, máu, đạn, điểm... trong game offline, cả 32-bit lẫn 64-bit.
+- Làm hết trong bảng Insert, gõ số ngay trên game: dò số, lọc, đổi giá trị, giữ cố định.
+- Dò được cả khi chưa biết số (thanh máu), lọc theo đã tăng / đã giảm / không đổi, có hoàn tác.
+- Hỗ trợ số nguyên 1/2/4/8 byte, số thực và số thực kép. Chế độ Tự động dò các kiểu hay gặp cùng lúc.
+- Lưu danh sách giá trị theo từng game.
+- Không hỗ trợ game có phần mềm chống gian lận.
+
+**Cách dùng (từ 1.2.0)**
 1. Mở app một lần, vào game rồi nhấn **Insert** để hiện bảng cheat.
 2. Chọn bằng **mũi tên** hoặc **chuột**, nhấn **Enter** hoặc **bấm chuột** để chạy. Trái/phải để đổi nhóm, Esc để đóng.
 

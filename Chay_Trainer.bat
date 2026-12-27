@@ -12,4 +12,5 @@ if %errorlevel% neq 0 (
   pause
   exit /b 1
 )
+python -c "import numpy" >nul 2>nul || python -m pip install -r requirements.txt
 start "" pythonw trainer.py
