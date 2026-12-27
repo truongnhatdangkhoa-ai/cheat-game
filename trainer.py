@@ -3,6 +3,7 @@
 Chạy:  python trainer.py   (nên chạy bằng quyền Administrator)
 """
 import os
+import queue
 import sys
 import threading
 import time
@@ -145,12 +146,30 @@ def which_game(exe, title):
     return None, None
 
 
+class Status:
+    """Dòng trạng thái ghi được từ mọi luồng (Tk chỉ cho luồng chính đụng vào)."""
+
+    def __init__(self, text):
+        self.var = tk.StringVar(value=text)
+        self.pending = queue.Queue()
+
+    def set(self, text):
+        if threading.current_thread() is threading.main_thread():
+            self.var.set(text)
+        else:
+            self.pending.put(text)
+
+    def flush(self):
+        while not self.pending.empty():
+            self.var.set(self.pending.get())
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Game Trainer %s (chỉ cho game offline)" % VERSION)
         self.geometry("680x700")
-        self.status = tk.StringVar(value="Sẵn sàng.")
+        self.status = Status("Sẵn sàng.")
         self.hot_actions = []      # danh sách hàm gắn Ctrl+Shift+1..9
         self.hot_prev = [False] * 9
         self.scanner = None
@@ -188,7 +207,7 @@ class App(tk.Tk):
             "menu_key", self.menu_key.get()))
         ttk.Label(bar, text="Ẩn/hiện cửa sổ này: Ctrl+Shift+0").pack(
             side="right", padx=4)
-        ttk.Label(self, textvariable=self.status, relief="sunken",
+        ttk.Label(self, textvariable=self.status.var, relief="sunken",
                   anchor="w").pack(fill="x", side="bottom")
 
         if not winapi.IS_WIN:
@@ -304,6 +323,7 @@ class App(tk.Tk):
 
         self.last_pid = pid
         self.status.set("Đang gõ mã: " + code)
+        use_post = self.use_post.get()
         log("send_cheat code=%s game_pid=%s (%s) foreground=%s (%s)" % (
             code, pid, winapi.process_name(pid), winapi.foreground_pid(),
             winapi.process_name(winapi.foreground_pid())))
@@ -324,7 +344,7 @@ class App(tk.Tk):
                 log("bắt đầu gõ")
                 if enter:
                     winapi.press_enter()
-                if self.use_post.get():
+                if use_post:
                     hwnd = winapi.main_hwnd(pid)
                     log("gõ bằng PostMessage, hwnd=%s" % hwnd)
                     if hwnd:
@@ -841,6 +861,7 @@ class App(tk.Tk):
         return ok
 
     def _poll_hotkeys(self):
+        self.status.flush()
         if winapi.IS_WIN and not self.menu.is_open:
             down = winapi.is_key_down(MENU_KEYS[self.menu_key.get()])
             if down and not self.menu_prev:
