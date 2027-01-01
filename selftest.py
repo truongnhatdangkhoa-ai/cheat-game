@@ -65,6 +65,7 @@ def fake_game(path):
     # đẩy vào đầu một ô nhớ 30 chữ rồi so với danh sách mã viết ngược.
     buf = ctypes.create_string_buffer(b" " * 30, 30)
     codes = [c for c, _, _ in profiles.GTA_VC["cheats"]]
+    f.write("BUF@%x\n" % ctypes.addressof(buf))
     down, seen = set(), set()
 
     def frame():
@@ -352,6 +353,7 @@ def run(app, out_path, shots=None):
 
     def t_fast():
         """Nạp mã trong lúc người chơi đang chạy nhảy liên tục."""
+        import trainer
         c, received = start_game()
         t, info, times = app.typer, [], []
         old, t.span = t.span, lambda pid: (0, 1 << 47)
@@ -383,7 +385,11 @@ def run(app, out_path, shots=None):
             times.append("%s %.2fs" % (code, float(got[0].split("@")[1]) - t0
                                        if got else -1))
             pump(app, 0.3)
-            return fired(received()[n:]) == [code] \
+            p = winapi.Process(pid)
+            at = int([x for x in received() if x[:4] == "BUF@"][0][4:], 16)
+            trainer.log("  ô thật %x: %r" % (at, p.read(at, 30)))
+            p.close()
+            return bool(got) and fired(received()[n:]) == [code] \
                 and float(got[0].split("@")[1]) - t0
 
         def held():

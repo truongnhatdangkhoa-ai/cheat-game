@@ -42,9 +42,7 @@ class KeyGate:
 
     def __enter__(self):
         self.check()
-        self.real = {vk for vk in range(8, 255) if vk not in (16, 17, 18)
-                     and winapi.is_key_down(vk)}
-        self.game = set(self.real)
+        self.real, self.game = set(), set()
         self.until = time.time() + MAX_LOCK
         self.tid, self.ok = None, False
         self._ready = threading.Event()
@@ -111,6 +109,10 @@ class KeyGate:
         proc = hooks.HOOKPROC(kb)
         h = winapi.u32.SetWindowsHookExW(
             13, proc, winapi.k32.GetModuleHandleW(None), 0)
+        # Chụp trạng thái SAU khi đã chặn: không sót phím nhấn đúng lúc chuyển giao
+        self.real |= {vk for vk in range(8, 255) if vk not in (16, 17, 18)
+                      and winapi.is_key_down(vk)}
+        self.game |= self.real
         self.ok = bool(h)
         self._ready.set()
         if h:
@@ -204,7 +206,8 @@ class CheatTyper:
                 ok = proc.read(addr, len(full)) == full
             gate.send(last, False)
         if not ok:
-            self.log("ô nhớ mã cheat không đúng nữa, tìm lại")
+            self.log("ô nhớ %s không đúng nữa (%r), tìm lại" % (
+                hex(known[0]), proc.read(addr, 30)))
             self.forget()
         return ok
 
@@ -218,7 +221,8 @@ class CheatTyper:
             new = self._find(proc, base, size, full) - before
         if not size:
             return
-        self.log("tìm ô nhớ mã cheat: %d chỗ" % len(new))
+        self.log("tìm ô nhớ mã cheat: %s (trước đó %d)" % (
+            [hex(a - base) for a in sorted(new)[:5]], len(before)))
         if len(new) == 1:
             d = l4d.load_settings().get(self.KEY, {})
             d[exe] = [new.pop() - base, size]
