@@ -1,6 +1,12 @@
 **Tải `GameTrainer.exe` ở mục Assets bên dưới, bấm đúp là chạy.** Không cần cài Python. Windows sẽ hỏi quyền Administrator, chọn Yes.
 
-**Có gì mới ở 1.3.0: Dò giá trị (kiểu Cheat Engine)**
+**Có gì mới ở 1.4.0: nạp mã Vice City nhanh, đang chạy vẫn cheat được**
+- Mã đầu tiên mất khoảng nửa giây để app làm quen với game, các mã sau chạy gần như tức thì.
+- Đang giữ hoặc nhấn phím di chuyển vẫn kích hoạt được mã. Nạp xong nhân vật đi tiếp bình thường.
+- Cossacks cũng không còn bị phím khác chen vào lúc gõ mã.
+- Sửa cửa sổ app cao quá màn hình, che mất dòng chọn phím mở bảng.
+
+**Từ 1.3.0: Dò giá trị (kiểu Cheat Engine)**
 - Tìm và sửa tiền, máu, đạn, điểm... trong game offline, cả 32-bit lẫn 64-bit.
 - Làm hết trong bảng Insert, gõ số ngay trên game: dò số, lọc, đổi giá trị, giữ cố định.
 - Dò được cả khi chưa biết số (thanh máu), lọc theo đã tăng / đã giảm / không đổi, có hoàn tác.
@@ -22,7 +28,7 @@ App tự nhận ra game đang chơi (GTA Vice City, Left 4 Dead 2, Left 4 Dead, 
 - Sửa lỗi gán phím Numpad bị nhận nhầm thành hàng số 1 đến 9.
 - Left 4 Dead 1 cũng có nút chơi nhanh.
 
-Để game ở chế độ Windowed hoặc Borderless. Tắt Unikey hoặc chuyển sang E khi chơi GTA Vice City / Cossacks.
+Để game ở chế độ Windowed hoặc Borderless. Nếu mã không ăn, thử tắt Unikey hoặc chuyển sang E.
 
 Chỉ dùng cho game offline / chơi đơn. App mở game với `-insecure` để không vào được server có VAC. Muốn chơi online bình thường thì tắt game rồi mở lại từ Steam.
 

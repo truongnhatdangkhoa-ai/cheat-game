@@ -61,12 +61,38 @@ def fake_game(path):
     money, hp = ctypes.c_int32(54321), ctypes.c_float(87.5)
     f.write("HP@%d\n" % ctypes.addressof(hp))
 
+    # Giống cách Vice City nhận mã: mỗi khung hình xem chữ nào VỪA được nhấn,
+    # đẩy vào đầu một ô nhớ 30 chữ rồi so với danh sách mã viết ngược.
+    buf = ctypes.create_string_buffer(b" " * 30, 30)
+    codes = [c for c, _, _ in profiles.GTA_VC["cheats"]]
+    down, seen = set(), set()
+
+    def frame():
+        for ch in sorted(down - seen):
+            buf.raw = ch.encode() + buf.raw[:29]
+            text = buf.raw[::-1].decode("latin-1")
+            for c in codes:
+                if text.endswith(c):
+                    f.write("CHEAT=%s@%.3f\n" % (c, time.time()))
+        seen.clear()
+        seen.update(down)
+        root.after(20, frame)
+
+    def release(e):
+        if len(e.keysym) == 1:
+            down.discard(e.keysym.upper())
+    root.bind("<KeyRelease>", release)
+    root.after(20, frame)
+
     def key(e):
+        if len(e.keysym) == 1:
+            down.add(e.keysym.upper())
         if e.keysym == "F6":              # tiêu tiền, mất máu
             money.value -= 321
             hp.value -= 1.5
         elif e.keysym == "F7":            # khai báo giá trị thật
             f.write("MONEY=%d\n" % money.value)
+            f.write("HELD=%s\n" % "".join(sorted(down)))
         else:
             f.write(e.keysym + "\n")
     root.bind("<KeyPress>", key)
@@ -321,6 +347,117 @@ def run(app, out_path, shots=None):
     def tap(vk, after=0.25):
         in_thread(app, lambda: combo(vk), after)
 
+    def fired(got):
+        return [x[6:].split("@")[0] for x in got if x.startswith("CHEAT=")]
+
+    def t_fast():
+        """Nạp mã trong lúc người chơi đang chạy nhảy liên tục."""
+        c, received = start_game()
+        t, info, times = app.typer, [], []
+        old, t.span = t.span, lambda pid: (0, 1 << 47)
+        t.forget()
+        pid = winapi.foreground_pid()
+        event = winapi.u32.keybd_event
+        go = threading.Event()
+
+        def mash():
+            """Giữ W, đồng thời nhấn nhả A S D liên tục."""
+            event(0x57, 0, 0, 0)
+            while not go.is_set():
+                for vk in (0x41, 0x53, 0x44, 0x57):
+                    event(vk, 0, 0, 0)
+                    time.sleep(0.012)
+                    if vk != 0x57:
+                        event(vk, 0, 2, 0)
+                    time.sleep(0.008)
+
+        def cheat(code, wait=1.5):
+            n, t0 = len(received()), time.time()
+            app.send_cheat(profiles.GTA_VC, code, pid=pid)
+            end = time.time() + wait
+            while time.time() < end:
+                pump(app, 0.05)
+                if fired(received()[n:]):
+                    break
+            got = [x for x in received()[n:] if x.startswith("CHEAT=")]
+            times.append("%s %.2fs" % (code, float(got[0].split("@")[1]) - t0
+                                       if got else -1))
+            pump(app, 0.3)
+            return fired(received()[n:]) == [code] \
+                and float(got[0].split("@")[1]) - t0
+
+        def held():
+            tap(0x76, 0.4)
+            return [x for x in received() if x.startswith("HELD=")][-1][5:]
+        player = threading.Thread(target=mash, daemon=True)
+        try:
+            player.start()
+            pump(app, 0.5)
+            info.append(("lần đầu khi đang chạy", cheat("ASPIRINE", 4)))
+            known = l4d.load_settings().get("vc_buffer")
+            info.append(("tìm ra ô nhớ", known))
+            for code in ("NUTTERTOOLS", "OURGODGIVENRIGHTTOBEARARMS",
+                         "SEAWAYS", "ASPIRINE", "ASPIRINE"):
+                s = cheat(code)
+                info.append((code + " tức thì", s and s < 0.4))
+            go.set()
+            player.join()
+            pump(app, 0.3)
+            info.append(("vẫn giữ W", held() == "W"))
+            info.append(("giữ W khi nạp mã", cheat("WHEELSAREALLINEED")))
+            info.append(("nạp xong vẫn đi tiếp", held() == "W"))
+            event(0x57, 0, 2, 0)
+            pump(app, 0.3)
+            info.append(("không kẹt phím", held() == ""))
+
+            # ô nhớ sai: phải tự nhận ra, gõ lại và tìm lại
+            d = l4d.load_settings()["vc_buffer"]
+            k = next(iter(d))
+            l4d.save_settings("vc_buffer", {k: [d[k][0] + 1, d[k][1]]})
+            info.append(("ô nhớ sai vẫn chạy", cheat("PANZER", 4)))
+
+            # bộ gõ kiểu Unikey nuốt chữ S
+            t.forget()
+            ime = swallow(0x53)
+            try:
+                info.append(("có bộ gõ tiếng Việt", cheat("THUGSTOOLS", 4)))
+            finally:
+                ime()
+        finally:
+            go.set()
+            event(0x57, 0, 2, 0)
+            t.span = old
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(c.pid)],
+                           capture_output=True, creationflags=0x08000000)
+            pump(app, 0.5)
+        fail = [n for n, ok in info if not ok]
+        return len(info) == 13 and not fail, "%s; hỏng: %s" % (times, fail)
+
+    def swallow(vk):
+        """Giả làm bộ gõ: chặn mọi phím vk. Trả về hàm để gỡ."""
+        import hooks
+        u, ready, tid = winapi.u32, threading.Event(), []
+
+        def kb(n, w, l):
+            if n == 0 and ctypes.cast(l, ctypes.POINTER(
+                    hooks.KBD)).contents.vk == vk:
+                return 1
+            return u.CallNextHookEx(None, n, w, l)
+        proc = hooks.HOOKPROC(kb)
+
+        def loop():
+            tid.append(winapi.k32.GetCurrentThreadId())
+            h = u.SetWindowsHookExW(13, proc, winapi.k32.GetModuleHandleW(
+                None), 0)
+            ready.set()
+            msg = wt.MSG()
+            while u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                pass
+            u.UnhookWindowsHookEx(h)
+        threading.Thread(target=loop, daemon=True).start()
+        ready.wait(2)
+        return lambda: u.PostThreadMessageW(tid[0], 0x12, 0, 0)
+
     def t_menu():
         """Mở bảng trên một game giả, chọn bằng phím rồi bằng chuột."""
         names = profiles.GTA_VC["processes"]
@@ -341,8 +478,7 @@ def run(app, out_path, shots=None):
                 shoot("bang-cheat.png")
             tap(0x0D, 3)
             got = received()
-            info.append(("Enter chạy mã", "".join(
-                k for k in got if len(k) == 1).upper() == "LEAVEMEALONE"))
+            info.append(("Enter chạy mã", fired(got) == ["LEAVEMEALONE"]))
             info.append(("game không nhận phím thừa", not any(
                 k in got for k in ("Down", "Right", "Return"))))
             info.append(("đóng sau khi chọn", not m.is_open))
@@ -367,8 +503,7 @@ def run(app, out_path, shots=None):
                 winapi.u32.mouse_event(4, 0, 0, 0, 0)
             in_thread(app, click, 3.5)
             got = received()[before:]
-            info.append(("bấm chuột chạy mã", "".join(
-                k for k in got if len(k) == 1).upper() == want))
+            info.append(("bấm chuột chạy mã", fired(got) == [want]))
             info.append(("game không bị bấm chuột", "CLICK" not in got))
 
             tap(0x2D)
@@ -516,6 +651,7 @@ def run(app, out_path, shots=None):
                      ("ẩn/hiện cửa sổ bằng Ctrl+Shift+0", t_toggle),
                      ("nội dung bảng cheat từng game", t_groups),
                      ("bảng cheat trên game giả", t_menu),
+                     ("nạp mã khi đang di chuyển", t_fast),
                      ("dò giá trị trên game giả", t_values),
                      ("gửi lệnh cho game Source", t_source),
                      ("Left 4 Dead 2: tìm game, ghi cfg, lệnh mở", t_cfg),

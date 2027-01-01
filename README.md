@@ -2,7 +2,7 @@
 
 ## Tải và chạy
 Vào mục **[Releases](https://github.com/truongnhatdangkhoa-ai/cheat-game/releases/latest)**, tải `GameTrainer.exe`, bấm đúp là chạy (không cần Python).
-Tắt Unikey hoặc chuyển sang E trước khi dùng, nếu không mã cheat dễ bị đổi chữ.
+Nếu mã cheat không ăn, thử tắt Unikey hoặc chuyển sang E.
 
 ## Chạy từ mã nguồn
 Cài Python 3.9+ (tick "Add Python to PATH") rồi bấm đúp `Chay_Trainer.bat`.

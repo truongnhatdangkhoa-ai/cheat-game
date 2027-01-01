@@ -415,7 +415,7 @@ class INPUT(ctypes.Structure):
 
 def _send_scan(scan, up):
     flags = 0x8 | (0x2 if up else 0)  # SCANCODE | KEYUP
-    inp = INPUT(type=1, ki=KEYBDINPUT(0, scan, flags, 0, 0))
+    inp = INPUT(type=1, ki=KEYBDINPUT(0, scan, flags, 0, 0x47545231))
     u32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(inp))
 
 

@@ -13,6 +13,7 @@ from tkinter import messagebox, ttk
 import l4d
 import profiles
 import quickmenu
+import typer
 import values
 import winapi
 from version import VERSION
@@ -169,12 +170,14 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Game Trainer %s (chỉ cho game offline)" % VERSION)
-        self.geometry("700x740")
+        # màn hình thấp (768) thì thu lại, kẻo dòng dưới cùng bị che
+        self.geometry("700x%d" % min(740, self.winfo_screenheight() - 90))
         self.status = Status("Sẵn sàng.")
         self.hot_actions = []      # danh sách hàm gắn Ctrl+Shift+1..9
         self.hot_prev = [False] * 9
         self.last_pid = None       # game gần nhất đã gửi cheat
         self.use_post = tk.BooleanVar(value=False)
+        self.typer = typer.CheatTyper(log)
         self.stop_repeat = False
         self.cos_proc = None
         self.ra2_proc = None
@@ -184,7 +187,6 @@ class App(tk.Tk):
         self.visible = True
         self.toggle_prev = False
         nb = self.nb = ttk.Notebook(self)
-        nb.pack(fill="both", expand=True, padx=8, pady=8)
         self._build_gta(nb)
         self._build_cossacks(nb)
         self._build_ra2(nb)
@@ -207,6 +209,7 @@ class App(tk.Tk):
             side="right", padx=4)
         ttk.Label(self, textvariable=self.status.var, relief="sunken",
                   anchor="w").pack(fill="x", side="bottom")
+        nb.pack(fill="both", expand=True, padx=8, pady=8)
 
         if not winapi.IS_WIN:
             self.status.set("Cảnh báo: không phải Windows, các tính năng "
@@ -226,8 +229,8 @@ class App(tk.Tk):
                        "hoặc bấm chuột để chạy, Esc để đóng.\n"
                        "Game phải để Windowed hoặc Borderless. GTA VC không có "
                        "mã tiền, muốn sửa tiền dùng tab Dò giá trị.\n"
-                       "QUAN TRỌNG: tắt Unikey / bộ gõ tiếng Việt (chuyển sang E), "
-                       "nếu không mã dễ bị đổi chữ."
+                       "Mã đầu tiên mất khoảng nửa giây để app làm quen với "
+                       "game, các mã sau chạy gần như tức thì."
                   ).pack(anchor="w", pady=(0, 6))
         row = ttk.Frame(f)
         row.pack(fill="x")
@@ -321,7 +324,7 @@ class App(tk.Tk):
 
         self.last_pid = pid
         self.status.set("Đang gõ mã: " + code)
-        use_post = self.use_post.get()
+        use_post = self.use_post.get() and profile is profiles.GTA_VC
         log("send_cheat code=%s game_pid=%s (%s) foreground=%s (%s)" % (
             code, pid, winapi.process_name(pid), winapi.foreground_pid(),
             winapi.process_name(winapi.foreground_pid())))
@@ -337,21 +340,24 @@ class App(tk.Tk):
                         self.status.set("Không tìm thấy cửa sổ game.")
                         log("focus_pid thất bại")
                         return
-                log("chờ nhả Ctrl/Shift/Alt")
-                winapi.wait_keys_released((0x10, 0x11, 0x12))
-                log("bắt đầu gõ")
-                if enter:
-                    winapi.press_enter()
+                if profile is profiles.GTA_VC and not use_post:
+                    how = self.typer.send(pid, code)
+                    self.status.set("Đã nạp mã: %s (%s)" % (code, how))
+                    return
+                with typer.KeyGate() as gate:
+                    gate.release(set(gate.game))
+                    if enter:
+                        winapi.press_enter()
+                    if not use_post:
+                        winapi.type_text(code, case_sensitive=case_sensitive)
+                    if enter:
+                        winapi.press_enter()
                 if use_post:
                     hwnd = winapi.main_hwnd(pid)
                     log("gõ bằng PostMessage, hwnd=%s" % hwnd)
                     if hwnd:
                         winapi.post_text(hwnd, code,
                                          case_sensitive=case_sensitive)
-                else:
-                    winapi.type_text(code, case_sensitive=case_sensitive)
-                if enter:
-                    winapi.press_enter()
                 log("gõ xong")
                 self.status.set("Đã gõ mã: " + code)
             except Exception as e:      # ghi lại mọi lỗi
@@ -376,9 +382,13 @@ class App(tk.Tk):
                 if self.stop_repeat:
                     self.status.set("Đã dừng sau %d lần." % i)
                     return
-                winapi.press_enter(delay)
-                winapi.type_text(code, delay=delay, case_sensitive=True)
-                winapi.press_enter(delay)
+                # chặn từng lượt một, giữa các lượt vẫn điều khiển được game
+                with typer.KeyGate() as gate:
+                    gate.release(set(gate.game))
+                    winapi.press_enter(delay)
+                    winapi.type_text(code, delay=delay, case_sensitive=True)
+                    winapi.press_enter(delay)
+                time.sleep(delay)
                 self.status.set("Đang nạp tài nguyên: %d/%d" % (i + 1, times))
             self.status.set("Xong: đã gõ '%s' %d lần." % (code, times))
         threading.Thread(target=work, daemon=True).start()
