@@ -100,7 +100,7 @@ def fake_game(path):
     root.lift()
     root.focus_force()
     root.after(400, root.focus_force)
-    root.after(90000, root.destroy)
+    root.after(150000, root.destroy)
     root.mainloop()
     return 0
 
@@ -423,15 +423,39 @@ def run(app, out_path, shots=None):
                 info.append(("có bộ gõ tiếng Việt", cheat("THUGSTOOLS", 4)))
             finally:
                 ime()
+
+            # đang giữ phím Windows, gõ mã dài: không được mở gì của Windows
+            t.forget()
+            event(0x5B, 0, 0, 0)
+            info.append(("giữ phím Windows", cheat("AMERICAHELICOPTER", 4)))
+            event(0x5B, 0, 2, 0)
+            pump(app, 1)
+            info.append(("vẫn ở trong game", winapi.foreground_pid() == pid))
+
+            # game văng giữa lúc gõ: phải ngừng ngay, không gõ vào cửa sổ khác
+            t.forget()
+            leaked = []
+            app.bind_all("<KeyPress>", lambda e: leaked.append(e.keysym))
+            app.send_cheat(profiles.GTA_VC, "AMERICAHELICOPTER", pid=pid)
+            pump(app, 0.8)
+            winapi.k32.TerminateProcess.argtypes = [wt.HANDLE, wt.UINT]
+            h = winapi.k32.OpenProcess(1, False, pid)
+            winapi.k32.TerminateProcess(h, 1)
+            pump(app, 2)
+            app.unbind_all("<KeyPress>")
+            info.append(("game văng thì ngừng gõ (lọt %d chữ)" % len(leaked),
+                         len(leaked) <= 1 and "Đã dừng" in
+                         app.status.var.get()))
         finally:
             go.set()
             event(0x57, 0, 2, 0)
+            event(0x5B, 0, 2, 0)
             t.span = old
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(c.pid)],
                            capture_output=True, creationflags=0x08000000)
             pump(app, 0.5)
         fail = [n for n, ok in info if not ok]
-        return len(info) == 13 and not fail, "%s; hỏng: %s" % (times, fail)
+        return len(info) == 16 and not fail, "%s; hỏng: %s" % (times, fail)
 
     def swallow(vk):
         """Giả làm bộ gõ: chặn mọi phím vk. Trả về hàm để gỡ."""

@@ -436,7 +436,7 @@ def press_enter(delay=0.08):
     _tap_vk(0x0D, delay)
 
 
-def type_text(text, delay=0.05, case_sensitive=False):
+def type_text(text, delay=0.05, case_sensitive=False, check=None):
     """Gõ chuỗi chữ/số vào cửa sổ đang ở foreground (dùng scancode).
 
     case_sensitive=True: chữ hoa được gõ kèm Shift (cho cheat phân biệt hoa/thường).
@@ -445,6 +445,8 @@ def type_text(text, delay=0.05, case_sensitive=False):
     for ch in text:
         if not ch.isalnum():
             continue
+        if check:
+            check()            # báo lỗi để ngừng nếu game không còn ở trước
         _tap_vk(ord(ch.upper()), delay,
                 shift=case_sensitive and ch.isupper())
 

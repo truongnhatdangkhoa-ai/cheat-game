@@ -14,9 +14,16 @@ import l4d
 import winapi
 
 MARK = 0x47545231                 # dấu riêng trên các phím do app gõ
-MODS = {0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5}
+# Phím Windows và Alt: nhả ra một mình là mở Start / menu, giữ thì Win+E, Win+R...
+SYSTEM = {0x5B, 0x5C, 0xA4, 0xA5}
+MODS = {0xA0, 0xA1, 0xA2, 0xA3} | SYSTEM
+NOTHING = 0xE8                    # mã phím không dùng, để Windows bỏ qua Win/Alt
 HOLD = 0.045                      # mỗi chữ phải tồn tại ít nhất một khung hình
 MAX_LOCK = 8.0                    # không bao giờ chặn bàn phím lâu hơn
+
+
+class LostFocus(Exception):
+    """Game không còn ở phía trước: phải ngừng gõ ngay."""
 
 
 class KeyGate:
@@ -26,7 +33,15 @@ class KeyGate:
     game cũng được báo là đã nhả.
     """
 
+    def __init__(self, pid):
+        self.pid = pid
+
+    def check(self):
+        if winapi.foreground_pid() != self.pid:
+            raise LostFocus()
+
     def __enter__(self):
+        self.check()
         self.real = {vk for vk in range(8, 255) if vk not in (16, 17, 18)
                      and winapi.is_key_down(vk)}
         self.game = set(self.real)
@@ -52,8 +67,9 @@ class KeyGate:
     def _sync(self):
         for vk in list(self.game - self.real):
             self.send(vk, False)
-        for vk in list(self.real - self.game):
-            self.send(vk, True)
+        if winapi.foreground_pid() == self.pid:
+            for vk in list(self.real - self.game - SYSTEM):
+                self.send(vk, True)
 
     def send(self, vk, down):
         scan = winapi.u32.MapVirtualKeyW(vk, 4)
@@ -67,6 +83,9 @@ class KeyGate:
     def release(self, vks):
         """Nhả các phím game đang thấy là giữ, chờ game nhận ra."""
         held = self.game & set(vks)
+        if held & SYSTEM:
+            self.send(NOTHING, True)
+            self.send(NOTHING, False)
         for vk in held:
             self.send(vk, False)
         if held:
@@ -109,12 +128,14 @@ def type_all(gate, code):
         vk = ord(c)
         if last is not None:
             gate.send(last, False)
+            gate.check()
             if last == vk:                # hai chữ giống nhau: phải nhả hẳn
                 time.sleep(HOLD)
         gate.send(vk, True)
         time.sleep(HOLD)
         last = vk
     gate.send(last, False)
+    gate.check()
 
 
 def module_span(pid):
@@ -146,9 +167,9 @@ class CheatTyper:
             try:
                 exe = winapi.process_name(pid).lower()
                 how = "nhanh" if size and self._instant(
-                    proc, exe, base, size, code) else "gõ"
+                    pid, proc, exe, base, size, code) else "gõ"
                 if how == "gõ":
-                    self._typed(proc, exe, base, size, code)
+                    self._typed(pid, proc, exe, base, size, code)
             finally:
                 if proc:
                     proc.close()
@@ -158,7 +179,7 @@ class CheatTyper:
     def forget(self):
         l4d.save_settings(self.KEY, {})
 
-    def _instant(self, proc, exe, base, size, code):
+    def _instant(self, pid, proc, exe, base, size, code):
         known = l4d.load_settings().get(self.KEY, {}).get(exe)
         if not known or known[1] != size:
             return False
@@ -167,9 +188,11 @@ class CheatTyper:
         if not now or any(b and not 32 <= b < 127 for b in now):
             return False                  # không còn giống ô chứa chữ
         rest = code[-2::-1].encode()
+        full = code[::-1].encode()
         last = ord(code[-1])
-        with KeyGate() as gate:
+        with KeyGate(pid) as gate:
             gate.release(MODS | {last})
+            gate.check()
             if not proc.write(addr, rest):
                 return False
             gate.send(last, True)
@@ -177,27 +200,28 @@ class CheatTyper:
             ok = False
             while not ok and time.time() < end:
                 time.sleep(0.004)
-                # game nhận chữ cuối thì mọi chữ trước bị đẩy lùi một ô
-                ok = proc.read(addr + 1, len(rest)) == rest
+                # game nhận chữ cuối thì ô nhớ thành đúng mã viết ngược
+                ok = proc.read(addr, len(full)) == full
             gate.send(last, False)
         if not ok:
             self.log("ô nhớ mã cheat không đúng nữa, tìm lại")
             self.forget()
         return ok
 
-    def _typed(self, proc, exe, base, size, code):
-        rest = code[-2::-1].encode()
-        before = self._find(proc, base, size, rest)
-        with KeyGate() as gate:
+    def _typed(self, pid, proc, exe, base, size, code):
+        full = code[::-1].encode()
+        before = self._find(proc, base, size, full)
+        with KeyGate(pid) as gate:
             type_all(gate, code)
+            # tìm khi bàn phím còn bị chặn, kẻo chữ mới đẩy mã lệch chỗ
+            time.sleep(0.05)
+            new = self._find(proc, base, size, full) - before
         if not size:
             return
-        time.sleep(0.05)
-        new = self._find(proc, base, size, rest) - before
         self.log("tìm ô nhớ mã cheat: %d chỗ" % len(new))
         if len(new) == 1:
             d = l4d.load_settings().get(self.KEY, {})
-            d[exe] = [new.pop() - 1 - base, size]
+            d[exe] = [new.pop() - base, size]
             l4d.save_settings(self.KEY, d)
 
     @staticmethod

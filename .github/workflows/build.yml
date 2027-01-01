@@ -87,7 +87,7 @@ jobs:
         shell: bash
         run: |
           [ -d shots ] || exit 0
-          mkdir -p "$RUNNER_TEMP/anh" && cp shots/*.png kq-nguon.txt "$RUNNER_TEMP/anh/"
+          mkdir -p "$RUNNER_TEMP/anh" && cp shots/*.png kq-nguon.txt trainer.log "$RUNNER_TEMP/anh/"
           cd "$RUNNER_TEMP/anh"
           git init -q -b ci-shots
           git config user.name "github-actions"

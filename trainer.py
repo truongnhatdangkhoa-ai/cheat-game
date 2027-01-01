@@ -344,12 +344,14 @@ class App(tk.Tk):
                     how = self.typer.send(pid, code)
                     self.status.set("Đã nạp mã: %s (%s)" % (code, how))
                     return
-                with typer.KeyGate() as gate:
+                with typer.KeyGate(pid) as gate:
                     gate.release(set(gate.game))
                     if enter:
                         winapi.press_enter()
                     if not use_post:
-                        winapi.type_text(code, case_sensitive=case_sensitive)
+                        winapi.type_text(code, case_sensitive=case_sensitive,
+                                         check=gate.check)
+                    gate.check()
                     if enter:
                         winapi.press_enter()
                 if use_post:
@@ -360,6 +362,13 @@ class App(tk.Tk):
                                          case_sensitive=case_sensitive)
                 log("gõ xong")
                 self.status.set("Đã gõ mã: " + code)
+            except typer.LostFocus:
+                fg = winapi.foreground_info() or (0, "?", "?", None)
+                log("game mất cửa sổ khi đang nạp mã, phía trước là %s %r; "
+                    "game còn chạy: %s" % (fg[1], fg[2], pid in dict(
+                        winapi.list_processes())))
+                self.status.set("Đã dừng: game không còn ở phía trước nên "
+                                "không gõ tiếp.")
             except Exception as e:      # ghi lại mọi lỗi
                 log("LỖI: %r" % (e,))
                 self.status.set("Lỗi: %s" % e)
@@ -379,14 +388,16 @@ class App(tk.Tk):
                 self.status.set("Không tìm thấy cửa sổ game.")
                 return
             for i in range(times):
-                if self.stop_repeat:
+                if self.stop_repeat or winapi.foreground_pid() != pid:
                     self.status.set("Đã dừng sau %d lần." % i)
                     return
                 # chặn từng lượt một, giữa các lượt vẫn điều khiển được game
-                with typer.KeyGate() as gate:
+                with typer.KeyGate(pid) as gate:
                     gate.release(set(gate.game))
                     winapi.press_enter(delay)
-                    winapi.type_text(code, delay=delay, case_sensitive=True)
+                    winapi.type_text(code, delay=delay, case_sensitive=True,
+                                     check=gate.check)
+                    gate.check()
                     winapi.press_enter(delay)
                 time.sleep(delay)
                 self.status.set("Đang nạp tài nguyên: %d/%d" % (i + 1, times))
