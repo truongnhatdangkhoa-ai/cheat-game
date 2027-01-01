@@ -1,0 +1,61 @@
+14:08:44  phím nóng Ctrl+Shift+1
+14:08:44  phím nóng Ctrl+Shift+2
+14:08:45  phím nóng Ctrl+Shift+3
+14:08:45  phím nóng Ctrl+Shift+4
+14:08:46  phím nóng Ctrl+Shift+5
+14:08:47  phím nóng Ctrl+Shift+6
+14:08:47  phím nóng Ctrl+Shift+7
+14:08:48  phím nóng Ctrl+Shift+8
+14:08:50  mở bảng cheat: gta (python.exe) 'GTA Vice City (gia lap)' -> True
+14:08:53  send_cheat code=LEAVEMEALONE game_pid=9456 (python.exe) foreground=9456 (python.exe)
+14:08:53  tìm ô nhớ mã cheat: [] (trước đó 0)
+14:08:53  nạp mã LEAVEMEALONE: gõ, 0.92 giây
+14:08:56  mở bảng cheat: gta (python.exe) 'GTA Vice City (gia lap)' -> True
+14:08:57  send_cheat code=YOUWONTTAKEMEALIVE game_pid=9456 (python.exe) foreground=9456 (python.exe)
+14:08:59  tìm ô nhớ mã cheat: [] (trước đó 0)
+14:08:59  nạp mã YOUWONTTAKEMEALIVE: gõ, 1.38 giây
+14:09:01  mở bảng cheat: gta (python.exe) 'GTA Vice City (gia lap)' -> True
+14:09:02  mở bảng cheat: gta (python.exe) 'GTA Vice City (gia lap)' -> True
+14:09:05  send_cheat code=ASPIRINE game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:06  tìm ô nhớ mã cheat: ['0x1da34e0b430'] (trước đó 0)
+14:09:06  nạp mã ASPIRINE: gõ, 0.73 giây
+14:09:06    ô thật 1da34e0b430: b'DSSAENIRIPSAADSASDADWA        '
+14:09:06  send_cheat code=NUTTERTOOLS game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:07  nạp mã NUTTERTOOLS: nhanh, 0.12 giây
+14:09:07    ô thật 1da34e0b430: b'DSSDSSLOOTRETTUNPSAADSASDADWA '
+14:09:07  send_cheat code=OURGODGIVENRIGHTTOBEARARMS game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:07  nạp mã OURGODGIVENRIGHTTOBEARARMS: nhanh, 0.07 giây
+14:09:07    ô thật 1da34e0b430: b'DSADSADSASMRARAEBOTTHGIRNEVIGD'
+14:09:07  send_cheat code=SEAWAYS game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:07  nạp mã SEAWAYS: nhanh, 0.05 giây
+14:09:08    ô thật 1da34e0b430: b'ASDADSYAWAESDSASMRARAEBOTTHGIR'
+14:09:08  send_cheat code=ASPIRINE game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:08  nạp mã ASPIRINE: nhanh, 0.06 giây
+14:09:08    ô thật 1da34e0b430: b'DSENIRIPSAYAWAESDSASMRARAEBOTT'
+14:09:08  send_cheat code=ASPIRINE game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:08  nạp mã ASPIRINE: nhanh, 0.07 giây
+14:09:08    ô thật 1da34e0b430: b'DDSADSDENIRIPSAIPSAYAWAESDSASM'
+14:09:10  send_cheat code=WHEELSAREALLINEED game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:10  nạp mã WHEELSAREALLINEED: nhanh, 0.08 giây
+14:09:10    ô thật 1da34e0b430: b'DEENILLAERASLEEHWAIPSAYAWAESDS'
+14:09:12  send_cheat code=PANZER game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:12  ô nhớ 0x1da34e0b431 không đúng nữa (b'DEZNAPLAERASLEEHWAIPSAYAWAESD\x00'), tìm lại
+14:09:13  tìm ô nhớ mã cheat: ['0x1da34e0b430'] (trước đó 0)
+14:09:13  nạp mã PANZER: gõ, 0.94 giây
+14:09:13    ô thật 1da34e0b430: b'REZNAPRDEZNAPLAERASLEEHWAIPSAY'
+14:09:13  send_cheat code=THUGSTOOLS game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:14  tìm ô nhớ mã cheat: ['0x1da34e0b430'] (trước đó 0)
+14:09:14  nạp mã THUGSTOOLS: gõ, 0.90 giây
+14:09:14    ô thật 1da34e0b430: b'SLOOTSGUHTREZNAPRDEZNAPLAERASL'
+14:09:14  send_cheat code=AMERICAHELICOPTER game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:15  tìm ô nhớ mã cheat: ['0x1da34e0b430'] (trước đó 0)
+14:09:15  nạp mã AMERICAHELICOPTER: gõ, 1.34 giây
+14:09:15    ô thật 1da34e0b430: b'RETPOCILEHACIREMASLOOTSGUHTREZ'
+14:09:16  send_cheat code=OURGODGIVENRIGHTTOBEARARMS game_pid=8276 (python.exe) foreground=8276 (python.exe)
+14:09:17  game mất cửa sổ khi đang nạp mã, phía trước là python.exe 'Game Trainer 1.5.0 (chỉ cho game offline)'; game còn chạy: False
+14:09:20  mở bảng cheat: gta (python.exe) 'GTA Vice City (gia lap)' -> True
+14:09:28  mở bảng cheat: gta (python.exe) 'GTA Vice City (gia lap)' -> True
+14:09:33  mở bảng cheat: gta (python.exe) 'GTA Vice City (gia lap)' -> True
+14:09:40  mở bảng cheat: gta (python.exe) 'GTA Vice City (gia lap)' -> True
+14:09:46  mở bảng cheat: gta (python.exe) 'GTA Vice City (gia lap)' -> True
+14:09:51  mở bảng cheat: gta (python.exe) 'GTA Vice City (gia lap)' -> True

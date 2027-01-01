@@ -1,0 +1,20 @@
+OK   nhật ký cạnh file chạy D:\a\cheat-game\cheat-game\trainer.log
+OK   liệt kê tiến trình 
+OK   đọc/ghi bộ nhớ 
+OK   quét tiến trình 32-bit 477/477 vị trí
+OK   mở đủ các tab 6 tab
+OK   gõ phím 'aspirine'
+OK   gõ phím hoa/thường 'VICTORYab1'
+OK   gõ kiểu PostMessage 'panzer'
+OK   phím nóng Ctrl+Shift+1..8 [1, 2, 3, 4, 5, 6, 7, 8]
+OK   ẩn/hiện cửa sổ bằng Ctrl+Shift+0 [False, True]
+OK   nội dung bảng cheat từng game {'gta': 68, 'cossacks': 9, 'ra2': 3, 'l4d1': 31, 'l4d2': 53, None: 77} ['gta', 'l4d2', 'l4d1']
+OK   bảng cheat trên game giả 14 mục, hỏng: []
+OK   nạp mã khi đang di chuyển ['ASPIRINE 0.60s', 'NUTTERTOOLS 0.12s', 'OURGODGIVENRIGHTTOBEARARMS 0.07s', 'SEAWAYS 0.06s', 'ASPIRINE 0.07s', 'ASPIRINE 0.08s', 'WHEELSAREALLINEED 0.09s', 'PANZER 0.80s', 'THUGSTOOLS 0.77s', 'AMERICAHELICOPTER 1.23s']; hỏng: []
+OK   dò giá trị trên game giả ['dò rồi lọc (3 -> 1)', 'dò khi chưa biết số (còn 51)']; hỏng: []
+OK   gửi lệnh cho game Source [(0, b'give rifle_m60', 15)]
+OK   Left 4 Dead 2: tìm game, ghi cfg, lệnh mở 
+OK   phân biệt phím Numpad ['KP_END', '1', 'KP_PLUS', 'F5']
+OK   phím trùng tự xóa 
+OK   cập nhật app 6 mục, hỏng: []
+KET QUA: DAT
