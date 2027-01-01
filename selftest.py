@@ -444,7 +444,7 @@ def run(app, out_path, shots=None):
             app.bind_all("<KeyPress>", lambda e: leaked.append(e.keysym))
             app.send_cheat(profiles.GTA_VC, "OURGODGIVENRIGHTTOBEARARMS",
                            pid=pid)
-            pump(app, 0.7)
+            pump(app, 0.9)
             winapi.k32.TerminateProcess.argtypes = [wt.HANDLE, wt.UINT]
             h = winapi.k32.OpenProcess(1, False, pid)
             winapi.k32.TerminateProcess(h, 1)

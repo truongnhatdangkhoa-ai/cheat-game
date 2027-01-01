@@ -229,7 +229,7 @@ class App(tk.Tk):
                        "hoặc bấm chuột để chạy, Esc để đóng.\n"
                        "Game phải để Windowed hoặc Borderless. GTA VC không có "
                        "mã tiền, muốn sửa tiền dùng tab Dò giá trị.\n"
-                       "Mã đầu tiên mất khoảng nửa giây để app làm quen với "
+                       "Mã đầu tiên mất khoảng một giây để app làm quen với "
                        "game, các mã sau chạy gần như tức thì."
                   ).pack(anchor="w", pady=(0, 6))
         row = ttk.Frame(f)

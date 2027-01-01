@@ -19,6 +19,7 @@ SYSTEM = {0x5B, 0x5C, 0xA4, 0xA5}
 MODS = {0xA0, 0xA1, 0xA2, 0xA3} | SYSTEM
 NOTHING = 0xE8                    # mã phím không dùng, để Windows bỏ qua Win/Alt
 HOLD = 0.045                      # mỗi chữ phải tồn tại ít nhất một khung hình
+SLOW = 0.065                      # gõ cả mã: chừa chỗ cho game bị khựng hình
 MAX_LOCK = 8.0                    # không bao giờ chặn bàn phím lâu hơn
 
 
@@ -125,6 +126,7 @@ class KeyGate:
 def type_all(gate, code):
     """Gõ liền các chữ: nhả chữ trước và nhấn chữ sau trong cùng một nhịp."""
     gate.release(MODS | {ord(c) for c in code})
+    time.sleep(SLOW)             # game xử lý xong các phím nhấn trước khi chặn
     last = None
     for c in code:
         vk = ord(c)
@@ -132,9 +134,9 @@ def type_all(gate, code):
             gate.send(last, False)
             gate.check()
             if last == vk:                # hai chữ giống nhau: phải nhả hẳn
-                time.sleep(HOLD)
+                time.sleep(SLOW)
         gate.send(vk, True)
-        time.sleep(HOLD)
+        time.sleep(SLOW)
         last = vk
     gate.send(last, False)
     gate.check()

@@ -1,8 +1,9 @@
 **Tải `GameTrainer.exe` ở mục Assets bên dưới, bấm đúp là chạy.** Không cần cài Python. Windows sẽ hỏi quyền Administrator, chọn Yes.
 
 **Có gì mới ở 1.4.0: nạp mã Vice City nhanh, đang chạy vẫn cheat được**
-- Mã đầu tiên mất khoảng nửa giây để app làm quen với game, các mã sau chạy gần như tức thì.
+- Mã đầu tiên mất khoảng một giây để app làm quen với game, các mã sau chạy gần như tức thì.
 - Đang giữ hoặc nhấn phím di chuyển vẫn kích hoạt được mã. Nạp xong nhân vật đi tiếp bình thường.
+- Sửa lỗi mã dài như trực thăng có thể gõ nhầm sang Windows và mở chương trình khác: game không ở phía trước thì app ngừng ngay, phím Windows/Alt được vô hiệu trong lúc nạp.
 - Cossacks cũng không còn bị phím khác chen vào lúc gõ mã.
 - Sửa cửa sổ app cao quá màn hình, che mất dòng chọn phím mở bảng.
 
