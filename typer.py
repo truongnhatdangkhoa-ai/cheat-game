@@ -192,19 +192,24 @@ class CheatTyper:
         rest = code[-2::-1].encode()
         full = code[::-1].encode()
         last = ord(code[-1])
+        ok = False
         with KeyGate(pid) as gate:
             gate.release(MODS | {last})
-            gate.check()
-            if not proc.write(addr, rest):
-                return False
-            gate.send(last, True)
-            end = time.time() + 0.4
-            ok = False
-            while not ok and time.time() < end:
-                time.sleep(0.004)
-                # game nhận chữ cuối thì ô nhớ thành đúng mã viết ngược
-                ok = proc.read(addr, len(full)) == full
-            gate.send(last, False)
+            for _ in range(2):
+                # phím vừa nhấn trước khi chặn: chờ game xử lý xong đã
+                time.sleep(HOLD)
+                gate.check()
+                if not proc.write(addr, rest):
+                    return False
+                gate.send(last, True)
+                end = time.time() + 0.3
+                while not ok and time.time() < end:
+                    time.sleep(0.004)
+                    # game nhận chữ cuối thì ô nhớ thành đúng mã viết ngược
+                    ok = full in (proc.read(addr, len(full) + 2) or b"")
+                gate.send(last, False)
+                if ok:
+                    break
         if not ok:
             self.log("ô nhớ %s không đúng nữa (%r), tìm lại" % (
                 hex(known[0]), proc.read(addr, 30)))
