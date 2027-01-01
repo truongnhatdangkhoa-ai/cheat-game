@@ -106,6 +106,39 @@ def fake_game(path):
     return 0
 
 
+def update_old(api, out):
+    """Bản cũ: thấy bản mới trên máy chủ thử thì tự bấm Cập nhật."""
+    import trainer
+    import updater
+    if not api.startswith(updater.LOCAL):
+        return 2
+    app = trainer.App(update_api=api)
+    app.updater.restart_args = ("--da-cap-nhat", out)
+    end = time.time() + 30
+    while time.time() < end and not app.updater.info:
+        app.update()
+        time.sleep(0.02)
+    app.updater.install()
+    app.mainloop()
+    return 0
+
+
+def update_new(out):
+    """Bản mới vừa được mở lại: ghi nhận mình chạy được và bản cũ đã bị xóa."""
+    import trainer
+    app = trainer.App(update_api="http://127.0.0.1:9/")
+    end = time.time() + 25
+    while time.time() < end and os.path.exists(sys.executable + ".old"):
+        app.update()
+        time.sleep(0.05)
+    with open(out, "w", encoding="utf-8") as f:
+        f.write("DA CAP NHAT exe=%s size=%d old=%s\n" % (
+            sys.executable, os.path.getsize(sys.executable),
+            os.path.exists(sys.executable + ".old")))
+    app.destroy()
+    return 0
+
+
 def run(app, out_path, shots=None):
     import tempfile
     os.environ["APPDATA"] = tempfile.mkdtemp()   # không đụng cài đặt thật
@@ -663,6 +696,85 @@ def run(app, out_path, shots=None):
             top.destroy()
         return got == ["KP_END", "1", "KP_PLUS", "F5"], repr(got)
 
+    def t_update():
+        """Máy chủ giả: thấy bản mới, file hỏng bị từ chối, file đúng được thay."""
+        import hashlib
+        import http.server
+        import json
+        import tempfile
+        import updater as up
+        body = b"ban moi" * 1000
+        files = {"/GameTrainer.exe": body, "/GameTrainer.exe.sha256":
+                 hashlib.sha256(body).hexdigest().encode()}
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                data = files[self.path]
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        root = "http://127.0.0.1:%d/" % srv.server_port
+
+        def release(tag, base=root):
+            files["/latest"] = json.dumps({"tag_name": tag, "body":
+                "**Mới** hơn", "assets": [
+                    {"name": n, "browser_download_url": base + n}
+                    for n in ("GameTrainer.exe", "GameTrainer.exe.sha256")]
+                }).encode()
+        u, info = app.updater, []
+        try:
+            u.api = root + "latest"
+            release("v0.0.1")
+            u.check(True)
+            pump(app, 1)
+            info.append(("không hạ xuống bản cũ", not u.info and
+                         "mới nhất" in app.status.var.get()))
+            release("v9.9.9", "https://example.com/")
+            u.check(True)
+            pump(app, 1)
+            info.append(("từ chối nguồn lạ", not u.info))
+            release("v9.9.9")
+            u.check(False)
+            pump(app, 1)
+            info.append(("báo bản mới", u.info and u.box.winfo_ismapped()))
+            if shots:
+                app.lift()
+                shoot("cap-nhat.png")
+            u.box.pack_forget()
+
+            d = tempfile.mkdtemp()
+            exe, new = os.path.join(d, "a.exe"), os.path.join(d, "a.exe.moi")
+            with open(exe, "wb") as f:
+                f.write(b"cu")
+            good = files["/GameTrainer.exe"]
+            files["/GameTrainer.exe"] = good + b"!"
+            try:
+                up.download(u.info, new)
+                info.append(("từ chối file hỏng", False))
+            except ValueError:
+                info.append(("từ chối file hỏng", not os.path.exists(new)))
+            files["/GameTrainer.exe"] = good
+            up.download(u.info, new)
+            up.swap(exe, new)
+            with open(exe, "rb") as f:
+                ok = f.read() == good
+            up.clean_old(exe)
+            info.append(("thay file", ok and os.listdir(d) == ["a.exe"]))
+            info.append(("so phiên bản", up.newer("1.10.0", "1.9.9")
+                         and not up.newer("1.5.0", "1.5.0")))
+        finally:
+            srv.shutdown()
+            u.info = None
+        fail = [n for n, ok in info if not ok]
+        return len(info) == 6 and not fail, "%d mục, hỏng: %s" % (
+            len(info), fail)
+
     def t_dup():
         b = app.l4d2.binds
         b[1][1].set("F5")
@@ -687,7 +799,8 @@ def run(app, out_path, shots=None):
                      ("gửi lệnh cho game Source", t_source),
                      ("Left 4 Dead 2: tìm game, ghi cfg, lệnh mở", t_cfg),
                      ("phân biệt phím Numpad", t_numpad),
-                     ("phím trùng tự xóa", t_dup)):
+                     ("phím trùng tự xóa", t_dup),
+                     ("cập nhật app", t_update)):
         check(name, fn)
     lines.append("KET QUA: %s" % ("DAT" if not bad else "%d LOI" % bad))
     with open(out_path, "w", encoding="utf-8") as f:

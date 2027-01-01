@@ -14,6 +14,7 @@ import l4d
 import profiles
 import quickmenu
 import typer
+import updater
 import values
 import winapi
 from version import VERSION
@@ -167,7 +168,7 @@ class Status:
 
 
 class App(tk.Tk):
-    def __init__(self):
+    def __init__(self, update_api=updater.API):
         super().__init__()
         self.title("Game Trainer %s (chỉ cho game offline)" % VERSION)
         # màn hình thấp (768) thì thu lại, kẻo dòng dưới cùng bị che
@@ -205,8 +206,8 @@ class App(tk.Tk):
         box.pack(side="left")
         box.bind("<<ComboboxSelected>>", lambda e: l4d.save_settings(
             "menu_key", self.menu_key.get()))
-        ttk.Label(bar, text="Ẩn/hiện cửa sổ này: Ctrl+Shift+0").pack(
-            side="right", padx=4)
+        ttk.Label(bar, text="Ẩn/hiện app: Ctrl+Shift+0").pack(
+            side="left", padx=12)
         ttk.Label(self, textvariable=self.status.var, relief="sunken",
                   anchor="w").pack(fill="x", side="bottom")
         nb.pack(fill="both", expand=True, padx=8, pady=8)
@@ -216,6 +217,10 @@ class App(tk.Tk):
                             "game sẽ không hoạt động.")
         self.menu = quickmenu.QuickMenu(self)
         self.menu_prev = False
+        self.updater = updater.Updater(self, bar, nb, log,
+                                       update_api or updater.API)
+        if update_api:
+            self.updater.start()
         self.after(50, self._poll_hotkeys)
         self.after(100, self._freeze_tick)
 
@@ -776,6 +781,12 @@ if __name__ == "__main__":
     if "--tu-kiem" in sys.argv:
         import selftest
         args = sys.argv[sys.argv.index("--tu-kiem") + 1:]
-        app = App()
+        app = App(update_api=None)
         sys.exit(selftest.run(app, *args[:2]))
+    if "--thu-cap-nhat" in sys.argv:      # <địa chỉ máy này> <file kết quả>
+        import selftest
+        sys.exit(selftest.update_old(*sys.argv[-2:]))
+    if "--da-cap-nhat" in sys.argv:
+        import selftest
+        sys.exit(selftest.update_new(sys.argv[-1]))
     App().mainloop()

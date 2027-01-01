@@ -1,6 +1,12 @@
 **Tải `GameTrainer.exe` ở mục Assets bên dưới, bấm đúp là chạy.** Không cần cài Python. Windows sẽ hỏi quyền Administrator, chọn Yes.
 
-**Có gì mới ở 1.4.0: nạp mã Vice City nhanh, đang chạy vẫn cheat được**
+**Có gì mới ở 1.5.0: tự cập nhật**
+- Mở app là tự xem có bản mới hay không. Có thì hiện thanh xanh ở trên cùng, bấm **Cập nhật ngay** là xong, app tự mở lại.
+- Cài đặt, phím và giá trị đã lưu vẫn giữ nguyên.
+- File tải về được kiểm tra mã SHA-256, sai là không thay.
+- Từ bản này trở đi không cần vào GitHub tải nữa.
+
+**Từ 1.4.0: nạp mã Vice City nhanh, đang chạy vẫn cheat được**
 - Mã đầu tiên mất khoảng một giây để app làm quen với game, các mã sau chạy gần như tức thì.
 - Đang giữ hoặc nhấn phím di chuyển vẫn kích hoạt được mã. Nạp xong nhân vật đi tiếp bình thường.
 - Sửa lỗi mã dài như trực thăng có thể gõ nhầm sang Windows và mở chương trình khác: game không ở phía trước thì app ngừng ngay, phím Windows/Alt được vô hiệu trong lúc nạp.

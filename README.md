@@ -4,6 +4,8 @@
 Vào mục **[Releases](https://github.com/truongnhatdangkhoa-ai/cheat-game/releases/latest)**, tải `GameTrainer.exe`, bấm đúp là chạy (không cần Python).
 Nếu mã cheat không ăn, thử tắt Unikey hoặc chuyển sang E.
 
+App tự báo khi có bản mới, bấm **Cập nhật ngay** là tự tải, kiểm tra SHA-256, thay file và mở lại. Cần để repo công khai thì app mới xem được bản mới.
+
 ## Chạy từ mã nguồn
 Cài Python 3.9+ (tick "Add Python to PATH") rồi bấm đúp `Chay_Trainer.bat`.
 Tự tạo file exe: bấm đúp `build_exe.bat`, kết quả ở `dist\GameTrainer.exe`.

@@ -59,6 +59,34 @@ jobs:
             exit 1
           }
 
+      - name: Thử tự cập nhật thật với file .exe
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP\cap-nhat"; $w = "$env:RUNNER_TEMP\may-chu"
+          New-Item -ItemType Directory -Force $d, $w | Out-Null
+          Copy-Item dist\GameTrainer.exe $d
+          # "bản mới" là chính file này thêm vài byte ở cuối để phân biệt
+          $b = [IO.File]::ReadAllBytes("$PWD\dist\GameTrainer.exe")
+          [IO.File]::WriteAllBytes("$w\GameTrainer.exe", $b + [byte[]](0,0,0,0,0,0,0))
+          (Get-FileHash "$w\GameTrainer.exe" -Algorithm SHA256).Hash.ToLower() | Set-Content "$w\GameTrainer.exe.sha256" -Encoding ascii
+          $u = 'http://127.0.0.1:8765/'
+          @{ tag_name = 'v99.0.0'; body = 'thu'; assets = @(
+              @{ name = 'GameTrainer.exe'; browser_download_url = "${u}GameTrainer.exe" },
+              @{ name = 'GameTrainer.exe.sha256'; browser_download_url = "${u}GameTrainer.exe.sha256" }) } |
+            ConvertTo-Json -Depth 5 | Set-Content "$w\latest" -Encoding ascii
+          $s = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', $w -PassThru -WindowStyle Hidden
+          Start-Sleep 2
+          Start-Process "$d\GameTrainer.exe" -ArgumentList '--thu-cap-nhat', "${u}latest", "$d\kq.txt"
+          for ($i = 0; $i -lt 90 -and -not (Test-Path "$d\kq.txt"); $i++) { Start-Sleep 1 }
+          Start-Sleep 1
+          Stop-Process $s -Force
+          if (-not (Test-Path "$d\kq.txt")) {
+            if (Test-Path "$d\trainer.log") { Get-Content "$d\trainer.log" -Encoding utf8 }
+            throw 'Cập nhật xong nhưng bản mới không mở lại được'
+          }
+          $k = Get-Content "$d\kq.txt" -Encoding utf8; "OK   tu cap nhat: $k"
+          if ($k -notmatch "size=$($b.Length + 7) old=False") { throw "Kết quả cập nhật sai: $k" }
+
       - name: Tạo mã SHA-256
         shell: pwsh
         run: |
